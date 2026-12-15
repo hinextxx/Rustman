@@ -1,0 +1,17 @@
+{
+  "files": {
+    "Cargo.toml": "98e6a4c0baf391f2785e7e5d377d032c0e44bef97489ab8e17e5e97997987517",
+    "build.rs": "dd09263b4045845e74956fafa269e8ef357bc1e8aee6bb899c30ba99b3037a8a",
+    "src/config.rs": "2acc41d0724782e28744b1efe09bca4a0e5792e9985037ba2f0ffe1d30bcc7cd",
+    "src/context.rs": "b267325c424125dd8a000a49f5f9434a990fcfb73a8ece815e4f5d531a82155b",
+    "src/decode.rs": "25e2d6f059e2770ef9056cb0643f19616a62eaccdd45599c72ce68f085fdc2b2",
+    "src/dynamic_loader.rs": "20ef0f027d12e489d1191475244c7f8b177faef479b80524650ff8644f00a850",
+    "src/engine.rs": "1a0fbad501df54533f2a7e4f7d038caf3d97299865629577baa1d30716dffcfa",
+    "src/error.rs": "15e6d2fa5992886d176d9d45ccda054554be6598ad222f057597c7454949167d",
+    "src/lib.rs": "dc0941df7b54c6b28abcabf68023923420a73320e031dbda8d147a0732e783f7",
+    "src/prelude.rs": "48255d3aec6f88803eeb6da660cd265a2394a8e99933900428a049c05535554a",
+    "src/registry.rs": "04684b97e8e7cde8a041f067e86f398d87f2c0471527b02c2600d1dd08851d82",
+    "src/repeat.rs": "798966364c5cc6bf724d659830f1739b568cd89ed3c4c3c2fdad2365f10ecaf2"
+  },
+  "package": null
+}

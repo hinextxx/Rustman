@@ -1,0 +1,122 @@
+{
+  "data": {
+    "collections": [
+      {
+        "id": 0,
+        "name": "Command broker",
+        "parent": null
+      }
+    ],
+    "credentials_included": false,
+    "environments": [],
+    "format": "rustman-collections",
+    "requests": [
+      {
+        "collection": 0,
+        "definition": {
+          "name": "Device command",
+          "protocol": {
+            "input": {
+              "clean_session": true,
+              "client_id": "rustman",
+              "keep_alive": "60",
+              "last_will": {
+                "message": "",
+                "qos": "AtMostOnce",
+                "retain": false,
+                "topic": ""
+              },
+              "password": {
+                "state": "known",
+                "value": ""
+              },
+              "publish": {
+                "message": "{\"correlation_id\":\"{{STEP_CORRELATION_ID}}\",\"command\":\"read\"}",
+                "qos": "AtLeastOnce",
+                "retain": false,
+                "topic": "device/commands"
+              },
+              "subscriptions": [],
+              "url": "{{ENDPOINT_1}}",
+              "username": ""
+            },
+            "type": "mqtt"
+          },
+          "variables": []
+        }
+      }
+    ],
+    "version": 1
+  },
+  "excluded_authentication": false,
+  "format": "rustman-scenario",
+  "profile": {
+    "collection": "f9fe0308-563b-4c2f-bc55-ff18c5fbbbac",
+    "environment": null,
+    "id": "ca0aa4e6-488b-47a8-944c-e73623d27727",
+    "name": "Command broker",
+    "options": {
+      "delay_ms": 0,
+      "iterations": 2,
+      "stop_on_failure": true,
+      "timeout_ms": 1000
+    },
+    "steps": [
+      {
+        "action": {
+          "mqtt_command": {
+            "command_pointer": "/correlation_id",
+            "reply_pointer": "/correlation_id",
+            "topic": "device/replies"
+          }
+        },
+        "bindings": [],
+        "id": "5dd2c7e7-5891-42f8-9265-67a0236c6d77",
+        "name": "Await business reply",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/ok",
+              "value": true
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "saved_request": "b51b731c-8892-49ea-b834-4259aa269eac"
+        }
+      },
+      {
+        "action": {
+          "mqtt_command": {
+            "command_pointer": "/correlation_id",
+            "reply_pointer": "/correlation_id",
+            "topic": "device/replies"
+          }
+        },
+        "bindings": [],
+        "id": "9a1be5e6-cc97-429e-a54d-14d620d5cb10",
+        "name": "Await business reply",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/ok",
+              "value": true
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "saved_request": "b51b731c-8892-49ea-b834-4259aa269eac"
+        }
+      }
+    ],
+    "version": 1
+  },
+  "references": [
+    "b51b731c-8892-49ea-b834-4259aa269eac"
+  ],
+  "version": 1
+}

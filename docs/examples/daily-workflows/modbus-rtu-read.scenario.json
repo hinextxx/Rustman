@@ -1,0 +1,79 @@
+{
+  "data": {
+    "collections": [
+      {
+        "id": 0,
+        "name": "read",
+        "parent": null
+      }
+    ],
+    "credentials_included": false,
+    "environments": [],
+    "format": "rustman-collections",
+    "requests": [],
+    "version": 1
+  },
+  "excluded_authentication": false,
+  "format": "rustman-scenario",
+  "profile": {
+    "collection": "a8c01895-144f-4b8f-95c4-f8a8f69d0051",
+    "environment": null,
+    "id": "29517c9d-b7b8-4d18-bc97-c0acdac49721",
+    "name": "read",
+    "options": {
+      "delay_ms": 0,
+      "iterations": 1,
+      "stop_on_failure": true,
+      "timeout_ms": 5000
+    },
+    "steps": [
+      {
+        "action": "industrial_read",
+        "bindings": [],
+        "id": "ed542e49-aa8e-4c3f-9c2d-f75e12373250",
+        "name": "Read RTU counter",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/value/0",
+              "value": 42
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "modbus_read": {
+            "host": "127.0.0.1",
+            "point": {
+              "address_base": 0,
+              "byte_swap": false,
+              "count": 1,
+              "data_type": "uint16",
+              "offset": "0",
+              "scale": "1",
+              "target": "holding:0",
+              "unit": 1,
+              "word_order": "big"
+            },
+            "port": 502,
+            "serial": {
+              "baud_rate": 9600,
+              "data_bits": 8,
+              "device": "{{SERIAL_1}}",
+              "flow_control": "None",
+              "parity": "None",
+              "stop_bits": 1,
+              "virtual_port": true
+            },
+            "timeout_ms": 3000,
+            "transport": "rtu"
+          }
+        }
+      }
+    ],
+    "version": 1
+  },
+  "references": [],
+  "version": 1
+}

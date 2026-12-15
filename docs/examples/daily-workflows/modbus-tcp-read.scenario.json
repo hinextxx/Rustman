@@ -1,0 +1,231 @@
+{
+  "data": {
+    "collections": [
+      {
+        "id": 0,
+        "name": "Modbus typed",
+        "parent": null
+      }
+    ],
+    "credentials_included": false,
+    "environments": [],
+    "format": "rustman-collections",
+    "requests": [],
+    "version": 1
+  },
+  "excluded_authentication": false,
+  "format": "rustman-scenario",
+  "profile": {
+    "collection": "dc390bc3-3e63-48a8-9d92-a6ad0f77f1ad",
+    "environment": null,
+    "id": "29cbceac-6f34-47c2-ae14-4847313bbaae",
+    "name": "Modbus typed",
+    "options": {
+      "delay_ms": 0,
+      "iterations": 2,
+      "stop_on_failure": true,
+      "timeout_ms": 5000
+    },
+    "steps": [
+      {
+        "action": "industrial_read",
+        "bindings": [],
+        "id": "7d449cf2-5bbc-4d88-87f8-d2be101cad96",
+        "name": "Read uint32",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/value/0",
+              "value": 305419896
+            }
+          ],
+          "extractors": [
+            {
+              "pointer": "/value/0",
+              "variable": "last_reading"
+            }
+          ]
+        },
+        "source": {
+          "modbus_read": {
+            "host": "{{HOST_1}}",
+            "point": {
+              "address_base": 0,
+              "byte_swap": false,
+              "count": 1,
+              "data_type": "uint32",
+              "offset": "0",
+              "scale": "1",
+              "target": "holding:100",
+              "unit": 1,
+              "word_order": "big"
+            },
+            "port": 502,
+            "serial": {
+              "baud_rate": 9600,
+              "data_bits": 8,
+              "device": "",
+              "flow_control": "None",
+              "parity": "None",
+              "stop_bits": 1,
+              "virtual_port": false
+            },
+            "timeout_ms": 3000,
+            "transport": "tcp"
+          }
+        }
+      },
+      {
+        "action": "industrial_read",
+        "bindings": [],
+        "id": "2d636176-2fda-4e7f-b2ea-17c9b2d563c2",
+        "name": "Read int16",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/value/0",
+              "value": 1.0
+            }
+          ],
+          "extractors": [
+            {
+              "pointer": "/value/0",
+              "variable": "last_reading"
+            }
+          ]
+        },
+        "source": {
+          "modbus_read": {
+            "host": "{{HOST_2}}",
+            "point": {
+              "address_base": 0,
+              "byte_swap": false,
+              "count": 1,
+              "data_type": "int16",
+              "offset": "3",
+              "scale": "0.1",
+              "target": "input:12",
+              "unit": 1,
+              "word_order": "big"
+            },
+            "port": 502,
+            "serial": {
+              "baud_rate": 9600,
+              "data_bits": 8,
+              "device": "",
+              "flow_control": "None",
+              "parity": "None",
+              "stop_bits": 1,
+              "virtual_port": false
+            },
+            "timeout_ms": 3000,
+            "transport": "tcp"
+          }
+        }
+      },
+      {
+        "action": "industrial_read",
+        "bindings": [],
+        "id": "c9183291-aa87-4cf2-9924-c9e761ecdae8",
+        "name": "Read bool",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/value/0",
+              "value": true
+            }
+          ],
+          "extractors": [
+            {
+              "pointer": "/value/0",
+              "variable": "last_reading"
+            }
+          ]
+        },
+        "source": {
+          "modbus_read": {
+            "host": "{{HOST_3}}",
+            "point": {
+              "address_base": 0,
+              "byte_swap": false,
+              "count": 1,
+              "data_type": "bool",
+              "offset": "0",
+              "scale": "1",
+              "target": "coil:3",
+              "unit": 1,
+              "word_order": "big"
+            },
+            "port": 502,
+            "serial": {
+              "baud_rate": 9600,
+              "data_bits": 8,
+              "device": "",
+              "flow_control": "None",
+              "parity": "None",
+              "stop_bits": 1,
+              "virtual_port": false
+            },
+            "timeout_ms": 3000,
+            "transport": "tcp"
+          }
+        }
+      },
+      {
+        "action": "industrial_read",
+        "bindings": [],
+        "id": "fc8c3e2d-26b3-431e-9ca0-9a1d4b00743d",
+        "name": "Read bool",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/value/0",
+              "value": false
+            }
+          ],
+          "extractors": [
+            {
+              "pointer": "/value/0",
+              "variable": "last_reading"
+            }
+          ]
+        },
+        "source": {
+          "modbus_read": {
+            "host": "{{HOST_4}}",
+            "point": {
+              "address_base": 0,
+              "byte_swap": false,
+              "count": 1,
+              "data_type": "bool",
+              "offset": "0",
+              "scale": "1",
+              "target": "discrete:4",
+              "unit": 1,
+              "word_order": "big"
+            },
+            "port": 502,
+            "serial": {
+              "baud_rate": 9600,
+              "data_bits": 8,
+              "device": "",
+              "flow_control": "None",
+              "parity": "None",
+              "stop_bits": 1,
+              "virtual_port": false
+            },
+            "timeout_ms": 3000,
+            "transport": "tcp"
+          }
+        }
+      }
+    ],
+    "version": 1
+  },
+  "references": [],
+  "version": 1
+}

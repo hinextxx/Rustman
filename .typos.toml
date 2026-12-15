@@ -1,0 +1,17 @@
+[files]
+extend-exclude = ["**/third_party/**", "**/Cargo.lock", "**/fixtures/tls/*.pem"]
+
+[default]
+extend-ignore-identifiers-re = ["^BACnet.*$"]
+extend-ignore-re = ['caf\\u\{00e9\}', 'alias = "writeable"']
+
+[default.extend-words]
+ratatui = "ratatui"
+lient = "lient"
+ody = "ody"
+storaged = "storaged"
+
+# Check the English keys and Rust code. The tuple contains Chinese and German copy.
+[type.translations]
+extend-glob = ["catalog.rs"]
+extend-ignore-re = ['=> \("[^"\n]*\p{Han}[^"\n]*", "[^"\n]*"\),']

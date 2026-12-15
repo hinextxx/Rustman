@@ -1,0 +1,24 @@
+[package]
+name = "rustman-runner-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+serde_json.workspace = true
+tokio-util.workspace = true
+rustman-iot-api = { path = "../../../rustman-iot/crates/rustman-iot-api" }
+rustman-iot-application = { path = "../../../rustman-iot/crates/rustman-iot-application" }
+rustman-iot-client = { path = "../../../rustman-iot/crates/rustman-iot-client" }
+rustman-application = { path = "../rustman-application" }
+rustman-infrastructure = { path = "../rustman-infrastructure" }
+rustman-network = { path = "../rustman-network", features = ["http", "grpc", "websocket", "mqtt", "sse", "socketio", "graphql", "coap", "tcp", "udp", "serial"] }
+rustman-protocol-runtime.workspace = true
+tokio.workspace = true
+chrono = { version = "=0.4.42", default-features = false, features = ["clock"] }
+uuid = { workspace = true, features = ["v7"] }
+
+[lints]
+workspace = true

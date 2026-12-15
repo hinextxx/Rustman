@@ -1,0 +1,88 @@
+{
+  "protocol": "modbus-tcp",
+  "bind": "127.0.0.1:0",
+  "options": {},
+  "devices": [
+    {
+      "id": "1",
+      "name": "Unit 1",
+      "enabled": true,
+      "options": {
+        "unit_id": {
+          "type": "unsigned",
+          "value": 1
+        }
+      }
+    }
+  ],
+  "points": [
+    {
+      "id": "counter",
+      "device_id": "1",
+      "name": "counter",
+      "target": "holding:100",
+      "data_type": "uint32",
+      "value": {
+        "type": "unsigned",
+        "value": 305419896
+      },
+      "access": "read_only",
+      "simulation": {
+        "mode": "static"
+      },
+      "enabled": true,
+      "options": {}
+    },
+    {
+      "id": "temp",
+      "device_id": "1",
+      "name": "temp",
+      "target": "input:12",
+      "data_type": "int16",
+      "value": {
+        "type": "signed",
+        "value": -20
+      },
+      "access": "read_only",
+      "simulation": {
+        "mode": "static"
+      },
+      "enabled": true,
+      "options": {}
+    },
+    {
+      "id": "on",
+      "device_id": "1",
+      "name": "on",
+      "target": "coil:3",
+      "data_type": "bool",
+      "value": {
+        "type": "boolean",
+        "value": true
+      },
+      "access": "read_only",
+      "simulation": {
+        "mode": "static"
+      },
+      "enabled": true,
+      "options": {}
+    },
+    {
+      "id": "ready",
+      "device_id": "1",
+      "name": "ready",
+      "target": "discrete:4",
+      "data_type": "bool",
+      "value": {
+        "type": "boolean",
+        "value": false
+      },
+      "access": "read_only",
+      "simulation": {
+        "mode": "static"
+      },
+      "enabled": true,
+      "options": {}
+    }
+  ]
+}
