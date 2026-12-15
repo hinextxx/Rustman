@@ -1,0 +1,88 @@
+name: Rustman quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustman-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TEST_THREADS: 2
+
+jobs:
+  quality:
+    name: ${{ matrix.gate }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            gate: core
+          - os: macos-14
+            gate: desktop
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the core workspace minimum Rust version
+        if: matrix.gate == 'core'
+        run: echo "RUSTUP_TOOLCHAIN=1.95.0" >> "$GITHUB_ENV"
+      - name: Install verified Rust toolchain
+        run: rustup toolchain install --profile minimal --component clippy --component rustfmt
+      - name: Fetch locked dependencies and upstream audit sources
+        run: scripts/rustman/verify-quality.sh fetch
+      - name: Check contracts and pure-Rust boundaries
+        if: matrix.gate == 'desktop'
+        run: scripts/rustman/verify-quality.sh boundaries
+      - name: Run quality gate
+        run: |
+          mkdir -p acceptance/verification
+          set -o pipefail
+          rustc -vV | tee acceptance/verification/compiler.txt
+          scripts/rustman/verify-quality.sh "${{ matrix.gate }}" 2>&1 | tee acceptance/verification/quality.log
+      - name: Keep platform-specific quality evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ matrix.gate }}-${{ matrix.os }}
+          path: acceptance/verification/
+          if-no-files-found: warn
+          retention-days: 14
+
+  release:
+    name: macOS release and storage restart gate
+    if: github.event_name != 'pull_request'
+    needs: quality
+    runs-on: macos-14
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install verified Rust toolchain
+        run: rustup toolchain install --profile minimal --component clippy --component rustfmt
+      - name: Fetch locked dependencies and upstream audit sources
+        run: scripts/rustman/verify-quality.sh fetch
+      - name: Verify release
+        run: |
+          mkdir -p acceptance/verification
+          set -o pipefail
+          scripts/rustman/verify-release.sh 2>&1 | tee acceptance/verification/release.log
+          source scripts/rustman/paths.sh
+          cp "$RUSTMAN_PACKAGE_DIR/package-provenance.json" acceptance/verification/
+          cp "$RUSTMAN_PACKAGE_DIR/Rustman.app/Contents/Resources/ThirdParty/inventory.json" acceptance/verification/source-notices.json
+      - name: Keep verification log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release-verification
+          path: acceptance/verification/
+          if-no-files-found: warn
+          retention-days: 14

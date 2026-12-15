@@ -1,0 +1,23 @@
+[package]
+name = "rustman-script"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+boa_engine = { version = "=0.22.0", default-features = false }
+rustman-script-api.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rustman-infrastructure = { path = "../rustman-infrastructure" }
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tokio-util.workspace = true
+
+[[bin]]
+name = "rustman-script-worker"
+path = "src/bin/worker.rs"

@@ -1,0 +1,12 @@
+syntax = "proto3";
+package rustman.inspection;
+service Inspection {
+  rpc Echo (Message) returns (Message);
+  rpc Watch (Message) returns (stream Message);
+  rpc Collect (stream Message) returns (Message);
+  rpc Chat (stream Message) returns (stream Message);
+}
+message Message {
+  string text = 1;
+  uint32 sequence = 2;
+}

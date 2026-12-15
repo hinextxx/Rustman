@@ -1,0 +1,24 @@
+[package]
+name = "rustman-sim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+rumqttd.workspace = true
+rustman-simulator.workspace = true
+rustman-simulator-api.workspace = true
+serde_json.workspace = true
+tokio-util.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rustman-application = { path = "../../crates/rustman-application" }
+rustman-network = { path = "../../crates/rustman-network", features = ["mqtt", "socketio"] }
+rustman-protocol-api.workspace = true
+rustman-protocol-runtime.workspace = true

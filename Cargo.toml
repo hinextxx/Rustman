@@ -1,0 +1,63 @@
+[package]
+name = "rustman"
+description = "A modern, native, multi-protocol API and industrial protocol client."
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/hinextxx/Rustman"
+keywords = ["api", "client", "http", "websocket", "graphql"]
+categories = ["development-tools", "network-programming"]
+default-run = "rustman"
+
+[features]
+default = ["clipboard"]
+clipboard = ["dep:arboard"]
+acceptance = []
+
+[dependencies]
+anyhow = "=1.0.99"
+apollo-parser = "=0.8.6"
+arboard = { version = "=3.6.1", default-features = false, optional = true }
+async-trait = "=0.1.91"
+base64 = "=0.22.1"
+chrono = { version = "=0.4.42", default-features = false, features = ["clock", "serde"] }
+csv = "=1.4.0"
+directories = "=6.0.0"
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-fast", "assets", "tree-sitter", "x11", "web-threads"] }
+rumqttc = { version = "=0.25.1", default-features = false }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.151"
+thiserror = "=2.0.20"
+tokio = { version = "=1.53.3", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+tokio-util = { version = "=0.7.20", features = ["rt"] }
+uuid = { version = "=1.18.1", features = ["v4", "v7", "serde"] }
+walkdir = "=2.5.0"
+
+rustman-runner-host = { path = "rustman-core/crates/rustman-runner-host" }
+rustman-application = { path = "rustman-core/crates/rustman-application" }
+rustman-infrastructure = { path = "rustman-core/crates/rustman-infrastructure" }
+rustman-network = { path = "rustman-core/crates/rustman-network", features = ["all-protocols"] }
+rustman-protocol-runtime = { path = "rustman-core/crates/rustman-protocol-runtime" }
+rustman-iot-api = { path = "rustman-iot/crates/rustman-iot-api" }
+rustman-iot-client = { path = "rustman-iot/crates/rustman-iot-client" }
+rustman-iot-application = { path = "rustman-iot/crates/rustman-iot-application" }
+
+[dev-dependencies]
+# Independent official-peer fixture seeding; the product only exposes the owned read port.
+redis = { version = "=1.7.1", default-features = false, features = ["tokio-comp"] }
+futures-util = { version = "=0.3.34", features = ["sink"] }
+rustman-network = { path = "rustman-core/crates/rustman-network", features = ["all-protocols", "test-support"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"
+
+[patch.crates-io]
+# Frozen migration debt: eioc includes a source/manifest override; rumqttc has a
+# manifest-only provider override. See docs/design/dependency-maintenance.md.
+eioc = { path = "rustman-core/third_party/eioc" }
+rumqttc = { path = "rustman-core/third_party/rumqttc" }

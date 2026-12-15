@@ -1,0 +1,313 @@
+{
+  "data": {
+    "collections": [
+      {
+        "id": 0,
+        "name": "HTTP conditions and recovery sequence",
+        "parent": null
+      }
+    ],
+    "credentials_included": false,
+    "environments": [],
+    "format": "rustman-collections",
+    "requests": [
+      {
+        "collection": 0,
+        "definition": {
+          "name": "Explicit request 1",
+          "protocol": {
+            "input": {
+              "auth": {
+                "type": "none"
+              },
+              "body": {
+                "type": "none"
+              },
+              "headers": [],
+              "method": "GET",
+              "parameters": [],
+              "policy": {
+                "accept_invalid_certificates": false,
+                "accept_invalid_hostnames": false,
+                "follow_redirects": true,
+                "pretty_print_response": true,
+                "store_received_cookies": true,
+                "timeout_ms": 30000,
+                "use_workspace_proxy": false
+              },
+              "scripts": {
+                "after": null,
+                "before": null
+              },
+              "url": "{{ENDPOINT_1}}"
+            },
+            "type": "http"
+          },
+          "variables": []
+        }
+      },
+      {
+        "collection": 0,
+        "definition": {
+          "name": "Explicit request 2",
+          "protocol": {
+            "input": {
+              "auth": {
+                "type": "none"
+              },
+              "body": {
+                "type": "none"
+              },
+              "headers": [],
+              "method": "GET",
+              "parameters": [],
+              "policy": {
+                "accept_invalid_certificates": false,
+                "accept_invalid_hostnames": false,
+                "follow_redirects": true,
+                "pretty_print_response": true,
+                "store_received_cookies": true,
+                "timeout_ms": 30000,
+                "use_workspace_proxy": false
+              },
+              "scripts": {
+                "after": null,
+                "before": null
+              },
+              "url": "{{ENDPOINT_2}}"
+            },
+            "type": "http"
+          },
+          "variables": []
+        }
+      },
+      {
+        "collection": 0,
+        "definition": {
+          "name": "Explicit request 3",
+          "protocol": {
+            "input": {
+              "auth": {
+                "type": "none"
+              },
+              "body": {
+                "type": "none"
+              },
+              "headers": [],
+              "method": "GET",
+              "parameters": [],
+              "policy": {
+                "accept_invalid_certificates": false,
+                "accept_invalid_hostnames": false,
+                "follow_redirects": true,
+                "pretty_print_response": true,
+                "store_received_cookies": true,
+                "timeout_ms": 30000,
+                "use_workspace_proxy": false
+              },
+              "scripts": {
+                "after": null,
+                "before": null
+              },
+              "url": "{{ENDPOINT_3}}"
+            },
+            "type": "http"
+          },
+          "variables": []
+        }
+      },
+      {
+        "collection": 0,
+        "definition": {
+          "name": "Explicit request 4",
+          "protocol": {
+            "input": {
+              "auth": {
+                "type": "none"
+              },
+              "body": {
+                "type": "none"
+              },
+              "headers": [
+                {
+                  "enabled": true,
+                  "key": "X-Mode",
+                  "value": "demo"
+                }
+              ],
+              "method": "GET",
+              "parameters": [],
+              "policy": {
+                "accept_invalid_certificates": false,
+                "accept_invalid_hostnames": false,
+                "follow_redirects": true,
+                "pretty_print_response": true,
+                "store_received_cookies": true,
+                "timeout_ms": 30000,
+                "use_workspace_proxy": false
+              },
+              "scripts": {
+                "after": null,
+                "before": null
+              },
+              "url": "{{ENDPOINT_4}}"
+            },
+            "type": "http"
+          },
+          "variables": []
+        }
+      },
+      {
+        "collection": 0,
+        "definition": {
+          "name": "Explicit request 5",
+          "protocol": {
+            "input": {
+              "auth": {
+                "type": "none"
+              },
+              "body": {
+                "type": "none"
+              },
+              "headers": [],
+              "method": "GET",
+              "parameters": [],
+              "policy": {
+                "accept_invalid_certificates": false,
+                "accept_invalid_hostnames": false,
+                "follow_redirects": true,
+                "pretty_print_response": true,
+                "store_received_cookies": true,
+                "timeout_ms": 30000,
+                "use_workspace_proxy": false
+              },
+              "scripts": {
+                "after": null,
+                "before": null
+              },
+              "url": "{{ENDPOINT_5}}"
+            },
+            "type": "http"
+          },
+          "variables": []
+        }
+      }
+    ],
+    "version": 1
+  },
+  "excluded_authentication": false,
+  "format": "rustman-scenario",
+  "profile": {
+    "collection": "bad2fb9a-bd9d-47a6-a433-f8fe406e9f08",
+    "environment": null,
+    "id": "67b4da05-bdf0-4887-a3af-e2c8aebde020",
+    "name": "HTTP conditions and recovery sequence",
+    "options": {
+      "delay_ms": 0,
+      "iterations": 1,
+      "stop_on_failure": false,
+      "timeout_ms": 30000
+    },
+    "steps": [
+      {
+        "action": "request",
+        "bindings": [],
+        "id": "310b212f-e318-46ba-a5b2-a98dddd74cd4",
+        "name": "Expect 503",
+        "rules": {
+          "assertions": [
+            {
+              "code": 503,
+              "kind": "status"
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "saved_request": "a7282981-2f9d-45e6-9387-e88253bcc227"
+        }
+      },
+      {
+        "action": "request",
+        "bindings": [],
+        "id": "be34f210-ceaa-4c37-be77-e08479305291",
+        "name": "Expect 503",
+        "rules": {
+          "assertions": [
+            {
+              "code": 503,
+              "kind": "status"
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "saved_request": "66a0c3cb-c05a-4426-bff3-4de28b76c390"
+        }
+      },
+      {
+        "action": "request",
+        "bindings": [],
+        "id": "98a37ed1-4d78-4ace-b4f2-d85d34ea2565",
+        "name": "Expect 200",
+        "rules": {
+          "assertions": [
+            {
+              "code": 200,
+              "kind": "status"
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "saved_request": "05c41880-1330-47ea-870b-3096bcdfd615"
+        }
+      },
+      {
+        "action": "request",
+        "bindings": [],
+        "id": "329c5a52-4bc4-48c5-9fa3-2dcf8e261313",
+        "name": "Expect 201",
+        "rules": {
+          "assertions": [
+            {
+              "code": 201,
+              "kind": "status"
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "saved_request": "c7dc82ee-9018-46fa-8e13-3fd826595ed5"
+        }
+      },
+      {
+        "action": "request",
+        "bindings": [],
+        "id": "f19798bb-419c-465d-be13-2a65dce72e92",
+        "name": "Expect 202",
+        "rules": {
+          "assertions": [
+            {
+              "code": 202,
+              "kind": "status"
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "saved_request": "fa93c79a-f8ea-4ee9-9b0d-bb9cb1ada032"
+        }
+      }
+    ],
+    "version": 1
+  },
+  "references": [
+    "a7282981-2f9d-45e6-9387-e88253bcc227",
+    "66a0c3cb-c05a-4426-bff3-4de28b76c390",
+    "05c41880-1330-47ea-870b-3096bcdfd615",
+    "c7dc82ee-9018-46fa-8e13-3fd826595ed5",
+    "fa93c79a-f8ea-4ee9-9b0d-bb9cb1ada032"
+  ],
+  "version": 1
+}

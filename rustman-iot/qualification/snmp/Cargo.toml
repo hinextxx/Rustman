@@ -1,0 +1,17 @@
+[package]
+name = "rustman-snmp-qualification"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+default-run = "rustman-snmp-qualification"
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+async-snmp = { version = "=0.18.1", default-features = false, features = ["agent", "crypto-rustcrypto"] }
+tokio = { version = "=1.53.1", features = ["macros", "net", "rt", "time"] }
+
+[lints.rust]
+unsafe_code = "forbid"

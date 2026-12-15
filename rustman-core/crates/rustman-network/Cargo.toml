@@ -1,0 +1,81 @@
+[package]
+name = "rustman-network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+http = ["dep:reqwest", "reqwest/multipart", "dep:oauth2", "dep:axum", "dep:reqwest_cookie_store", "dep:cookie_store"]
+websocket = ["dep:async-tungstenite", "dep:tokio-rustls", "dep:rustls-native-certs"]
+graphql = ["dep:reqwest", "dep:async-tungstenite", "dep:graphql-ws-client", "dep:tokio-rustls", "dep:rustls-native-certs"]
+sse = ["dep:reqwest", "dep:reqwest-eventsource"]
+socketio = ["dep:sioc", "dep:tokio-tungstenite", "dep:rustls-native-certs"]
+mqtt = ["dep:rumqttc", "dep:rustls-native-certs"]
+nats = ["dep:async-nats"]
+redis = ["dep:redis"]
+serial = ["dep:rustman-serial"]
+tcp = ["dep:tokio-rustls", "dep:rustls-native-certs"]
+udp = []
+coap = ["dep:coap", "dep:coap-lite", "dep:percent-encoding"]
+grpc = ["dep:tonic", "dep:tonic-prost", "dep:tonic-reflection", "dep:prost", "dep:prost-types", "dep:prost-reflect", "dep:protox", "dep:tokio-stream", "dep:base64"]
+all-protocols = ["redis", "nats", "serial", "coap", "grpc", "tcp", "udp", "http", "websocket", "graphql", "sse", "socketio", "mqtt"]
+test-support = ["dep:reqwest"]
+
+[dependencies]
+redis = { version = "=1.7.1", default-features = false, features = ["tokio-comp"], optional = true }
+async-nats = { version = "=0.50.0", default-features = false, features = ["jetstream", "nkeys"], optional = true }
+rustman-serial = { path = "../rustman-serial", features = ["transport"], optional = true }
+coap = { version = "=0.28.1", default-features = false, optional = true }
+coap-lite = { version = "=0.13.3", optional = true }
+percent-encoding = { version = "=2.3.2", optional = true }
+reqwest_cookie_store = { version = "=0.8.0", default-features = false, optional = true }
+cookie_store = { version = "=0.21.1", default-features = false, optional = true }
+tonic = { workspace = true, optional = true, features = ["tls-native-roots"] }
+tonic-prost = { workspace = true, optional = true }
+tonic-reflection = { workspace = true, optional = true }
+prost = { workspace = true, optional = true }
+prost-types = { workspace = true, optional = true }
+prost-reflect = { workspace = true, optional = true }
+protox = { workspace = true, optional = true }
+tokio-stream = { workspace = true, optional = true }
+base64 = { version = "=0.22.1", optional = true }
+axum = { workspace = true, optional = true }
+oauth2 = { version = "=5.0.0", default-features = false, features = ["timing-resistant-secret-traits"], optional = true }
+rustman-protocol-api.workspace = true
+async-trait.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "sync", "time", "net", "io-util"] }
+tokio-util.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+reqwest = { version = "=0.12.23", default-features = false, features = ["cookies", "json", "stream", "rustls-tls-native-roots-no-provider"], optional = true }
+async-tungstenite = { version = "=0.31.0", default-features = false, features = ["futures-03-sink", "tokio-runtime", "tokio-rustls-native-certs"], optional = true }
+graphql-ws-client = { version = "=0.13.0", default-features = false, features = ["tungstenite-0.27"], optional = true }
+reqwest-eventsource = { version = "=0.6.0", optional = true }
+sioc = { version = "=0.5.0", optional = true }
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["connect", "rustls-tls-native-roots"], optional = true }
+rumqttc = { version = "=0.25.1", default-features = false, features = ["use-rustls-no-provider", "url", "websocket"], optional = true }
+rustls = { version = "=0.23.36", default-features = false, features = ["std", "tls12"] }
+rustls-graviola = { version = "=0.4.0" }
+tokio-rustls = { version = "=0.26.4", default-features = false, features = ["tls12"], optional = true }
+rustls-native-certs = { version = "=0.8.4", optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+rustman-serial = { path = "../rustman-serial", features = ["transport", "test-support"] }
+
+rustman-simulator-api.workspace = true
+socketioxide.workspace = true
+rustman-simulator = { path = "../rustman-simulator" }
+rustman-protocol-runtime.workspace = true
+rustman-application = { path = "../rustman-application" }
+
+[[test]]
+name = "application_sessions"
+required-features = ["graphql", "sse", "test-support"]

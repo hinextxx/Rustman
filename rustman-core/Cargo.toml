@@ -1,0 +1,61 @@
+[workspace]
+members = ["crates/rustman-serial", "apps/rustman-runner", "crates/rustman-runner-host", "apps/rustman-sim", "crates/rustman-domain", "crates/rustman-import", "crates/rustman-application", "crates/rustman-protocol-api", "crates/rustman-protocol-runtime", "crates/rustman-script-api", "crates/rustman-script", "crates/rustman-network", "crates/rustman-simulator-api", "crates/rustman-simulator", "crates/rustman-infrastructure"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+rustman-domain = { path = "crates/rustman-domain" }
+rustman-import = { path = "crates/rustman-import" }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.151"
+thiserror = "=2.0.20"
+uuid = { version = "=1.18.1", features = ["v4", "serde"] }
+
+rustman-protocol-api = { path = "crates/rustman-protocol-api" }
+rustman-protocol-runtime = { path = "crates/rustman-protocol-runtime" }
+rustman-simulator-api = { path = "crates/rustman-simulator-api" }
+rustman-simulator = { path = "crates/rustman-simulator" }
+rustman-script-api = { path = "crates/rustman-script-api" }
+async-trait = "=0.1.91"
+tokio = { version = "=1.53.3", default-features = false }
+tokio-util = { version = "=0.7.20", features = ["rt"] }
+futures-util = { version = "0.3.31", features = ["sink", "alloc"] }
+url = "=2.5.8"
+axum = { version = "=0.8.9", features = ["json", "ws"] }
+clap = { version = "=4.6.6", features = ["derive"] }
+async-graphql = { version = "=7.0.17", default-features = false }
+async-graphql-axum = "=7.0.17"
+# Keep the async-graphql family on one release; its internal crates use broad
+# semver requirements but are not cross-release API compatible.
+async-graphql-derive = "=7.0.17"
+async-graphql-parser = "=7.0.17"
+async-graphql-value = "=7.0.17"
+socketioxide = "=0.16.3"
+rumqttd = { version = "=0.20.0", default-features = false }
+tonic = { version = "=0.14.6", default-features = false, features = ["transport", "router", "codegen"] }
+tonic-prost = "=0.14.6"
+tonic-reflection = "=0.14.6"
+prost = "=0.14.4"
+prost-types = "=0.14.4"
+prost-reflect = { version = "=0.16.4", features = ["serde"] }
+protox = "=0.9.1"
+tokio-stream = { version = "=0.1.19", features = ["net"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[patch.crates-io]
+# Frozen migration debt: TLS-provider manifest and clean-close source overrides.
+# Replacement qualification is recorded in docs/design/dependency-maintenance.md.
+eioc = { path = "third_party/eioc" }
+# rumqttc 0.25.1 leaves rustls-webpki defaults enabled in its documented
+# no-provider mode. This source-identical patch disables that implicit ring backend.
+rumqttc = { path = "third_party/rumqttc" }

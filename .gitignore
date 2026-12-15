@@ -1,0 +1,20 @@
+.idea
+/target
+/run
+/logs
+/acceptance
+/package
+/tmp
+
+*.ps1
+
+# Per-machine configuration, runtime data and local reference checkouts
+/.cargo/local.toml
+.DS_Store
+/gpui-kit-*/
+/hoppscotch-*/
+/pki/
+/rustman-iot/apps/rustman-iotd/pki/
+.env
+.env.local
+__pycache__/

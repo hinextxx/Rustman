@@ -1,0 +1,69 @@
+{
+  "data": {
+    "collections": [
+      {
+        "id": 0,
+        "name": "read",
+        "parent": null
+      }
+    ],
+    "credentials_included": false,
+    "environments": [],
+    "format": "rustman-collections",
+    "requests": [],
+    "version": 1
+  },
+  "excluded_authentication": false,
+  "format": "rustman-scenario",
+  "profile": {
+    "collection": "87e4f5a9-4500-4330-99c5-d8e13136e327",
+    "environment": null,
+    "id": "875af2d8-659a-4397-8b9e-bd05547a2b96",
+    "name": "read",
+    "options": {
+      "delay_ms": 0,
+      "iterations": 1,
+      "stop_on_failure": true,
+      "timeout_ms": 15000
+    },
+    "steps": [
+      {
+        "action": "industrial_read",
+        "bindings": [],
+        "id": "fb8e597f-d586-470a-8d38-ea9cff64b0db",
+        "name": "Observe server clock",
+        "rules": {
+          "assertions": [
+            {
+              "kind": "equals",
+              "pointer": "/values/0/good",
+              "value": true
+            }
+          ],
+          "extractors": []
+        },
+        "source": {
+          "opc_ua": {
+            "endpoint_path": "/",
+            "host": "{{HOST_1}}",
+            "nodes": [
+              "i=2258"
+            ],
+            "port": 4840,
+            "publishing_ms": 250,
+            "security": {
+              "certificate_path": "{{OPCUA_1_CERTIFICATE}}",
+              "mode": "basic256_sha256_sign_and_encrypt",
+              "pki_dir": "{{OPCUA_1_PKI}}",
+              "private_key_path": "{{OPCUA_1_PRIVATE_KEY}}"
+            },
+            "timeout_ms": 12000
+          }
+        }
+      }
+    ],
+    "version": 1
+  },
+  "references": [],
+  "version": 1
+}
