@@ -1,0 +1,33 @@
+[package]
+name = "rustman-application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+csv = "=1.4.0"
+similar = { version = "=3.2.0", default-features = false, features = ["std", "text"] }
+quick-xml = { version = "=0.41.0", default-features = false }
+zeroize = "=1.9.0"
+hex = "=0.4.3"
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+rustman-domain.workspace = true
+rustman-import.workspace = true
+thiserror.workspace = true
+rustman-protocol-api.workspace = true
+rustman-simulator-api.workspace = true
+rustman-script-api.workspace = true
+regex = "=1.13.1"
+async-graphql-parser.workspace = true
+async-trait.workspace = true
+tokio-util = { workspace = true, features = ["codec"] }
+bytes = "=1.12.1"
+tokio = { workspace = true, features = ["macros", "time"] }
+sha2 = { version = "=0.10.9", default-features = false, features = ["force-soft"] }
+base64 = "=0.22.1"
+url.workspace = true
+
+[lints]
+workspace = true

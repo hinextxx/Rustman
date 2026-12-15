@@ -1,0 +1,17 @@
+[package]
+name = "rustman-protocol-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rustman-protocol-api.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "sync", "time"] }
+tokio-util.workspace = true
+futures-util.workspace = true
+
+async-trait.workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "rustman-protocol-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio-util.workspace = true
+zeroize = { version = "=1.9.0", features = ["serde"] }
+rustman-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true
+async-trait.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "macros"] }

@@ -1,0 +1,21 @@
+[package]
+name = "rustman-infrastructure"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rustman-application = { path = "../rustman-application" }
+rustman-simulator.workspace = true
+rustman-simulator-api.workspace = true
+rustman-script-api.workspace = true
+rustman-storage-api = { path = "../../../rustman-storage/crates/rustman-storage-api" }
+async-trait.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["process", "fs", "io-util", "time", "rt", "macros", "sync"] }
+tokio-util = { workspace = true, features = ["codec"] }
+futures-util.workspace = true

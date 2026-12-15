@@ -1,0 +1,23 @@
+[package]
+name = "rustman-import"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+base64 = "=0.22.1"
+http = "=1.5.0"
+mime = "=0.3.17"
+shlex = "=2.0.1"
+openapiv3 = "=2.2.0"
+parse_postman_collection = "=0.2.3"
+rustman-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml = "=0.9.34"
+thiserror.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true

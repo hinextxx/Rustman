@@ -1,0 +1,26 @@
+include = [{ path = "local.toml", optional = true }]
+
+# Unmodified copies of the locked Git sources. See rustman-iot/THIRD_PARTY_NOTICES.md.
+[source.protocol-parser]
+git = "https://github.com/zerojacks/protocol-parser.git"
+rev = "8d67b7d3671ee46ccbfcc8b2c9221bf85bb409b7"
+replace-with = "protocol-parser-local"
+
+[source.protocol-parser-local]
+directory = "third_party/protocol-parser"
+
+[source.spec-engine]
+git = "https://github.com/zerojacks/spec-engine"
+replace-with = "spec-engine-local"
+
+[source.spec-engine-local]
+directory = "third_party/spec-engine"
+
+[profile.dev]
+opt-level = 0
+
+[profile.release]
+opt-level = "z"
+lto = true # Enable Link Time Optimization
+codegen-units = 1 # Increase build time but increase optimisation. Default 16
+strip = true  # Automatically strip symbols from the binary

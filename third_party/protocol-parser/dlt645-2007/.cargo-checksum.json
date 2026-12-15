@@ -1,0 +1,20 @@
+{
+  "files": {
+    "Cargo.toml": "b48fca2d7f37c8796f7104fdb8094180f119e574ac8dd5dac416c0b0ab9deef1",
+    "examples/parse_real_frame.rs": "c697bff4180086dba0fa1f2762782f1d8fa5b3271adb452fdb2b642bc6f1aa53",
+    "examples/show_di_names.rs": "a4af0d44082c947d075ec05f92e0f7bd9f84a5b5e8e4daf4b67a1789ef34c739",
+    "examples/simple_parse.rs": "5617f88f33632c30a3edd157fbdd053f5c39a01affd31ad43f04ebe4a03f9281",
+    "src/address.rs": "2122a09f68e7737b6fe866f45aa94d1c8beecba559bc960b0ff0db8b45af02ae",
+    "src/app/body.rs": "d20b8ee9aab67f450f70ae0f0e51f53ee7a8b67565c5f22e332c2260a7ef2adb",
+    "src/app/mod.rs": "bdba2c3f624534ce4b64ffd5cd922959ec269cf963f0f5c45d6e50b98515033b",
+    "src/control.rs": "731ab84f1a70d712cadbfd99303beddd3c226277c4c73e4a2151f8bc0c9d5260",
+    "src/data_identifier.rs": "3e1d3f5aa6a65cd0bb0525c8c18c28f593bd7d0e80620a2e1df2053c60622470",
+    "src/engine.rs": "f9c850ddfa8453442bfca0c0375a70c450de0d866c1f3cb419326ded396bd0cb",
+    "src/error.rs": "9209b427b632d5d1047f77e52da8a79afc2ac3702dbd4beff53c16f397017747",
+    "src/lib.rs": "0eaf43ffca3187f6ea85308b2ed59b7e53a01cb8e7948965532a4faa7e2a63ee",
+    "src/link/frame.rs": "3a763cd3ed2efebecfe061130e8f476f82d42ccab790f03a19b9727a99475ad1",
+    "src/link/mod.rs": "10d3913b764204722b4dc572a41c10f8f56148968f017c9ee122557a8734e5cd",
+    "src/report.rs": "c5a3d93a179ef74fa3e12d6829eda43afdfa61f4f27ef86f63f79abfaf9320e3"
+  },
+  "package": null
+}

@@ -1,0 +1,109 @@
+name: Publish preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Rustman quality run on the current main commit
+        required: true
+        type: string
+      tag:
+        description: Preview version including the v prefix
+        required: true
+        type: string
+        default: v0.1.0-alpha.1
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: rustman-preview
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require successful main checks at this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+          [[ "$TAG" == "v$version-alpha."* ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '
+            .head_sha == $sha and .event == "push" and .head_branch == "main"
+            and .path == ".github/workflows/rust.yml" and .conclusion == "success"'
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" | jq -e '
+            [.jobs[] | select(.conclusion == "success")] | length == 6'
+          gh api "repos/$GH_REPO/actions/workflows/spellchecker.yml/runs?head_sha=$GITHUB_SHA&event=push" |
+            jq -e '.workflow_runs[0].conclusion == "success"'
+      - name: Collect the four verified archives and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for platform in macos-arm64 macos-x86_64 windows-x86_64 linux-x86_64; do
+            case "$platform" in
+              macos-*) ext=dmg ;;
+              windows-*) ext=zip ;;
+              linux-*) ext=tar.gz ;;
+            esac
+            name="Rustman-$VERSION-$platform.$ext"
+            gh run download "$RUN_ID" -n "rustman-$platform" -D "packages/$platform"
+            gh run download "$RUN_ID" -n "$platform-verification" -D "evidence/$platform"
+            jq -e --arg sha "$GITHUB_SHA" '
+              .source_commit == $sha and .tracked_diff_sha256 ==
+              "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            ' "evidence/$platform/package-provenance.json"
+            cp "packages/$platform/$name" "dist/$name"
+            (cd dist && sha256sum "$name") > expected
+            cmp expected "packages/$platform/$name.sha256"
+            cat expected >> dist/SHA256SUMS
+          done
+          (cd dist && sha256sum -c SHA256SUMS)
+      - name: Publish after checking the uploaded draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sed "s/RELEASE_TAG/$TAG/g" docs/release/preview.md > notes.md
+          printf '\n[Build and package verification](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GH_REPO" "$RUN_ID" >> notes.md
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
+            echo "A release or tag already exists. Choose an unused version."
+            exit 1
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Rustman $TAG" --notes-file notes.md --draft --prerelease dist/*
+          gh api "repos/$GH_REPO/releases" | jq -e --arg tag "$TAG" --arg sha "$GITHUB_SHA" '
+            [.[] | select(.draft and .prerelease and .tag_name == $tag and .target_commitish == $sha)]
+            | if length == 1 then .[0].assets else error("Unexpected draft") end
+          ' > assets.json
+          jq -e 'length == 5' assets.json
+          mkdir readback
+          for file in dist/*; do
+            name="$(basename "$file")"
+            asset="$(jq -er --arg name "$name" '.[] | select(.name == $name and .state == "uploaded") | .id' assets.json)"
+            gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$asset" > "readback/$name"
+          done
+          diff -qr dist readback
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          gh release edit "$TAG" --draft=false --prerelease
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"

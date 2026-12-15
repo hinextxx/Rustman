@@ -1,0 +1,115 @@
+{
+  "name": "Local HTTP service",
+  "kind": "http",
+  "bind": "127.0.0.1:0",
+  "scenario": "basic",
+  "seed": 0,
+  "allow_non_loopback": false,
+  "config": {
+    "type": "http",
+    "value": {
+      "routes": [
+        {
+          "name": "Recover in three explicit requests",
+          "enabled": true,
+          "method": "GET",
+          "path": "/sequence",
+          "response": {
+            "sequence": [
+              {
+                "status": 503,
+                "body": "{\"code\":503}",
+                "delay_ms": 0
+              },
+              {
+                "status": 503,
+                "body": "{\"code\":503}",
+                "delay_ms": 0
+              },
+              {
+                "status": 200,
+                "body": "{\"code\":200}",
+                "delay_ms": 0
+              }
+            ],
+            "exhaustion": "hold_last",
+            "conditions": {
+              "query": [],
+              "headers": []
+            },
+            "status": 200,
+            "headers": [
+              {
+                "name": "content-type",
+                "value": "application/json",
+                "enabled": true
+              }
+            ],
+            "body": "{\"message\":\"Hello from Rustman\"}",
+            "delay_ms": 0
+          }
+        },
+        {
+          "name": "Exact conditional response",
+          "enabled": true,
+          "method": "GET",
+          "path": "/conditional",
+          "response": {
+            "sequence": [],
+            "exhaustion": "hold_last",
+            "conditions": {
+              "query": [
+                {
+                  "name": "mode",
+                  "value": "ready",
+                  "enabled": true
+                }
+              ],
+              "headers": [
+                {
+                  "name": "X-Mode",
+                  "value": "demo",
+                  "enabled": true
+                }
+              ]
+            },
+            "status": 201,
+            "headers": [
+              {
+                "name": "content-type",
+                "value": "application/json",
+                "enabled": true
+              }
+            ],
+            "body": "{\"matched\":true}",
+            "delay_ms": 0
+          }
+        },
+        {
+          "name": "Fallback",
+          "enabled": true,
+          "method": "GET",
+          "path": "/conditional",
+          "response": {
+            "sequence": [],
+            "exhaustion": "hold_last",
+            "conditions": {
+              "query": [],
+              "headers": []
+            },
+            "status": 202,
+            "headers": [
+              {
+                "name": "content-type",
+                "value": "application/json",
+                "enabled": true
+              }
+            ],
+            "body": "{\"matched\":false}",
+            "delay_ms": 0
+          }
+        }
+      ]
+    }
+  }
+}

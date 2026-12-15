@@ -1,0 +1,18 @@
+[package]
+name = "rustman-protocol-snmp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+async-snmp = { version = "=0.18.1", default-features = false, features = ["agent"] }
+rustman-iot-api.workspace = true
+rustman-iot-runtime.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true
