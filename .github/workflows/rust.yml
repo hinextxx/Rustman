@@ -32,7 +32,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select the core workspace minimum Rust version
         if: matrix.gate == 'core'
         run: echo "RUSTUP_TOOLCHAIN=1.95.0" >> "$GITHUB_ENV"
@@ -51,7 +51,7 @@ jobs:
           scripts/rustman/verify-quality.sh "${{ matrix.gate }}" 2>&1 | tee acceptance/verification/quality.log
       - name: Keep platform-specific quality evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: quality-${{ matrix.gate }}-${{ matrix.os }}
           path: acceptance/verification/
@@ -65,7 +65,7 @@ jobs:
     runs-on: macos-14
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install verified Rust toolchain
         run: rustup toolchain install --profile minimal --component clippy --component rustfmt
       - name: Fetch locked dependencies and upstream audit sources
@@ -80,7 +80,7 @@ jobs:
           cp "$RUSTMAN_PACKAGE_DIR/Rustman.app/Contents/Resources/ThirdParty/inventory.json" acceptance/verification/source-notices.json
       - name: Keep verification log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-release-verification
           path: acceptance/verification/
