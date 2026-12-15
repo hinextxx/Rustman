@@ -1,0 +1,26 @@
+[package]
+name = "rustman-protocol-dlt645"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+dlt645-2007 = { git = "https://github.com/zerojacks/protocol-parser.git", rev = "8d67b7d3671ee46ccbfcc8b2c9221bf85bb409b7" }
+proto-common = { git = "https://github.com/zerojacks/protocol-parser.git", rev = "8d67b7d3671ee46ccbfcc8b2c9221bf85bb409b7" }
+rustman-iot-api.workspace = true
+rustman-iot-application.workspace = true
+rustman-iot-runtime.workspace = true
+rustman-iot-simulator.workspace = true
+rustman-serial = { path = "../../../rustman-core/crates/rustman-serial", features = ["transport"] }
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+rustman-serial = { path = "../../../rustman-core/crates/rustman-serial", features = ["transport", "test-support"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+[files]
+extend-exclude = ["**/third_party/**", "**/Cargo.lock", "**/fixtures/tls/*.pem"]
+
+[default]
+extend-ignore-identifiers-re = ["^BACnet.*$"]
+extend-ignore-re = ['caf\\u\{00e9\}', 'alias = "writeable"']
+
+[default.extend-words]
+ratatui = "ratatui"
+lient = "lient"
+ody = "ody"
+storaged = "storaged"

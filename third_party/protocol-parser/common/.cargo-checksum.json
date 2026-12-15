@@ -1,0 +1,11 @@
+{
+  "files": {
+    "Cargo.toml": "3c458bdf0a08e4c180b2a49a71b3367c5a2ee5b6ccb88513e4fb548ee755bb08",
+    "src/README.md": "1fdc4c387fa5173475bb4045d720d899a38a779a3dc8fa38477d713dc5b43881",
+    "src/bcd.rs": "b953be087b1d5bc75359cfbac664106d2adebd90a9dd3520f8d17bbc15a97456",
+    "src/checksum.rs": "021faca7b0d22bbaa3f68f3cb9e84f9b6abd0313b732fd8cfd817a76bf858c93",
+    "src/field_value.rs": "035120d412eac527a14deb073d763de57d08d964b5cff050d9be889e7f7eb18e",
+    "src/lib.rs": "187bd7f5e93c0da14f7f807669ebb49e269b7aa056bcafa1ed214c6de6356ca7"
+  },
+  "package": null
+}

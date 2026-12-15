@@ -1,0 +1,34 @@
+[package]
+name = "rustman-runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+rustman-application = { path = "../../crates/rustman-application" }
+rustman-infrastructure = { path = "../../crates/rustman-infrastructure" }
+rustman-runner-host = { path = "../../crates/rustman-runner-host" }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "time", "sync"] }
+tokio-util.workspace = true
+zeroize = "=1.9.0"
+tempfile = "=3.27.0"
+async-trait.workspace = true
+
+[dev-dependencies]
+rustman-serial = { path = "../../crates/rustman-serial", features = ["transport", "test-support"] }
+rustman-iot-api = { path = "../../../rustman-iot/crates/rustman-iot-api" }
+rustman-iot-client = { path = "../../../rustman-iot/crates/rustman-iot-client" }
+socketioxide.workspace = true
+axum.workspace = true
+rumqttc = { version = "=0.25.1", default-features = false }
+futures-util.workspace = true
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+rustman-network = { path = "../../crates/rustman-network", features = ["test-support"] }
+rustman-simulator-api.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,196 @@
+name: Rustman quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustman-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TEST_THREADS: 2
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  CARGO_BUILD_JOBS: 2
+  PYTHONUTF8: 1
+
+jobs:
+  quality:
+    name: ${{ matrix.gate }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            gate: core
+          - os: macos-15
+            gate: desktop
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select the core workspace minimum Rust version
+        if: matrix.gate == 'core'
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component clippy --component rustfmt
+          echo "RUSTUP_TOOLCHAIN=1.95.0" >> "$GITHUB_ENV"
+      - name: Install verified Rust toolchain
+        run: |
+          rustup component add clippy rustfmt
+          cargo fmt --version
+          cargo clippy --version
+      - name: Record compiler and verify dependency snapshots
+        run: |
+          mkdir -p acceptance/verification
+          rustc -vV | tee acceptance/verification/compiler.txt
+          python3 scripts/rustman/check-meter-sources.py
+      - name: Fetch locked dependencies and upstream audit sources
+        run: scripts/rustman/verify-quality.sh fetch
+      - name: Check contracts and pure-Rust boundaries
+        if: matrix.gate == 'desktop'
+        run: scripts/rustman/verify-quality.sh boundaries
+      - name: Run quality gate
+        run: |
+          set -o pipefail
+          scripts/rustman/verify-quality.sh "${{ matrix.gate }}" 2>&1 | tee acceptance/verification/quality.log
+      - name: Keep platform-specific quality evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-${{ matrix.gate }}-${{ matrix.os }}
+          path: acceptance/verification/
+          if-no-files-found: warn
+          retention-days: 14
+
+  portable:
+    name: Desktop and workflow (${{ matrix.platform }} x86_64)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: windows
+          - os: ubuntu-24.04
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig1-dev libfreetype-dev libwayland-dev libx11-dev \
+            libx11-xcb-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxcb-xkb-dev libxkbcommon-x11-dev \
+            libxkbcommon-dev libxi-dev libxrandr-dev libxext-dev libudev-dev \
+            libvulkan-dev libasound2-dev libclang-dev libpipewire-0.3-dev
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Check Cargo source checksums before compilation
+        run: python scripts/rustman/check-meter-sources.py
+      - name: Build and verify the desktop archive
+        run: python scripts/rustman/package_portable.py
+      - name: Keep portable app and checksum
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rustman-${{ matrix.platform }}-x86_64
+          path: acceptance/download/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep portable build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}-x86_64-verification
+          path: acceptance/verification/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: macOS DMG and storage restart (${{ matrix.arch }})
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Prepare native DMG tools
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          python3 -m venv "$RUNNER_TEMP/dmg-tools"
+          "$RUNNER_TEMP/dmg-tools/bin/python" -m pip install --require-hashes -r scripts/rustman/dmg-requirements.txt
+      - name: Install verified Rust toolchain
+        run: |
+          rustup component add clippy rustfmt
+          cargo fmt --version
+          cargo clippy --version
+      - name: Record compiler and verify dependency snapshots
+        run: |
+          mkdir -p acceptance/verification
+          rustc -vV | tee acceptance/verification/compiler.txt
+          python3 scripts/rustman/check-meter-sources.py
+      - name: Fetch locked dependencies and upstream audit sources
+        run: scripts/rustman/verify-quality.sh fetch
+      - name: Verify release
+        run: |
+          mkdir -p acceptance/verification
+          set -o pipefail
+          scripts/rustman/verify-release.sh 2>&1 | tee acceptance/verification/release.log
+          source scripts/rustman/paths.sh
+          cp "$RUSTMAN_PACKAGE_DIR/package-provenance.json" acceptance/verification/
+          cp "$RUSTMAN_PACKAGE_DIR/Rustman.app/Contents/Resources/ThirdParty/inventory.json" acceptance/verification/source-notices.json
+      - name: Build and verify the drag-to-Applications DMG
+        run: |
+          set -euo pipefail
+          source scripts/rustman/paths.sh
+          python="$RUNNER_TEMP/dmg-tools/bin/python"
+          "$python" scripts/rustman/package_dmg.py "$RUSTMAN_PACKAGE_DIR" \
+            acceptance/download "${{ matrix.arch }}"
+          cd acceptance/download
+          shasum -a 256 -c *.dmg.sha256
+      - name: Keep macOS installer and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: rustman-macos-${{ matrix.arch }}
+          path: acceptance/download/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep verification log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}-verification
+          path: acceptance/verification/
+          if-no-files-found: error
+          retention-days: 14

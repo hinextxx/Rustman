@@ -1,0 +1,27 @@
+[package]
+name = "rustman-protocol-modbus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustman-serial = { path = "../../../rustman-core/crates/rustman-serial", features = ["transport"] }
+async-trait.workspace = true
+rustman-iot-api.workspace = true
+rustman-iot-application.workspace = true
+rustman-iot-runtime.workspace = true
+rustman-iot-simulator.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-modbus.workspace = true
+tokio-serial.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rustman-serial = { path = "../../../rustman-core/crates/rustman-serial", features = ["transport", "test-support"] }

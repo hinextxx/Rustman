@@ -1,0 +1,20 @@
+{
+  "name": "Local MQTT service",
+  "kind": "mqtt",
+  "bind": "127.0.0.1:0",
+  "scenario": "basic",
+  "seed": 0,
+  "allow_non_loopback": false,
+  "config": {
+    "type": "mqtt",
+    "value": {
+      "tls": null,
+      "transport": "tcp",
+      "username": "",
+      "password": "",
+      "max_connections": 128,
+      "max_payload_bytes": 1048576,
+      "max_inflight": 100
+    }
+  }
+}

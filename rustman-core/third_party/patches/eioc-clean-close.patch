@@ -1,0 +1,18 @@
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -162 +162,3 @@
+-
++                            sink.send(Message::Close)
++                                .await
++                                .map_err(|e| EngineError::SendSink(e.into()))?;
+@@ -373,2 +375,4 @@
+-        let (result, _) = s.run().await;
+-        result.unwrap();
++        let (sink, messages) = capturing_sink();
++        let (result, _) = s.run_with(sink).await;
++        result.unwrap();
++        assert!(matches!(messages.lock().unwrap().as_slice(), [Message::Close]));
+--- a/src/websocket.rs
++++ b/src/websocket.rs
+@@ -80,0 +81 @@
++                        WebSocketMessage::Close(_) => Some(Ok(Frame::Packet(Packet::Close))),

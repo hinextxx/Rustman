@@ -1,0 +1,55 @@
+[package]
+name = "rustman-simulator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+http-body-util = "=0.1.5"
+hex = "=0.4.3"
+coap-lite = "=0.13.3"
+coap = { version = "=0.28.1", default-features = false }
+tonic.workspace = true
+tonic-prost.workspace = true
+tonic-reflection.workspace = true
+prost.workspace = true
+prost-reflect.workspace = true
+tokio-stream.workspace = true
+tokio-rustls = { version = "=0.26.4", default-features = false, features = ["tls12"] }
+oauth2 = { version = "=5.0.0", default-features = false }
+url.workspace = true
+base64 = "=0.22.1"
+async-trait.workspace = true
+async-graphql.workspace = true
+async-graphql-axum.workspace = true
+async-graphql-derive.workspace = true
+async-graphql-parser.workspace = true
+async-graphql-value.workspace = true
+axum.workspace = true
+axum-server = { version = "=0.8.0", default-features = false, features = ["tls-rustls-no-provider"] }
+rustls = { version = "=0.23.36", default-features = false, features = ["std", "tls12"] }
+rustls-graviola = "=0.4.0"
+zeroize = "=1.9.0"
+futures-util.workspace = true
+rustman-simulator-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+socketioxide.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt", "sync", "time", "signal"] }
+tokio-util.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+rustman-application = { path = "../rustman-application" }
+rustman-network = { path = "../rustman-network", features = ["grpc", "tcp", "udp", "http", "websocket", "graphql", "sse", "socketio"] }
+rustman-protocol-api.workspace = true
+rustman-protocol-runtime.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time", "signal"] }
+
+[lints]
+workspace = true
+
+[build-dependencies]
+protox.workspace = true
+tonic-prost-build = { version = "=0.14.6", default-features = false, features = ["transport"] }

@@ -1,0 +1,24 @@
+[package]
+name = "rustman-iot-application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rustman-iot-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rustman-iot-runtime.workspace = true
+rustman-protocol-modbus.workspace = true
+rustman-protocol-s7.workspace = true
+rustman-protocol-ethernet-ip.workspace = true
+rustman-protocol-fins.workspace = true
+rustman-protocol-mc.workspace = true
+rustman-serial = { path = "../../../rustman-core/crates/rustman-serial", features = ["transport", "test-support"] }
+tokio.workspace = true

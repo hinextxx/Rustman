@@ -1,0 +1,13 @@
+[package]
+name = "rustman-dlt645-qualification"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+dlt645-2007 = { git = "https://github.com/zerojacks/protocol-parser.git", rev = "8d67b7d3671ee46ccbfcc8b2c9221bf85bb409b7" }
+
+[lints.rust]
+unsafe_code = "forbid"

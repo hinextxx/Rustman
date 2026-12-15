@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "accepted_requirement_matrix": {
+    "async-trait": {
+      "Cargo.toml": [
+        "=0.1.91"
+      ],
+      "rustman-core/Cargo.toml": [
+        "=0.1.91"
+      ],
+      "rustman-iot/Cargo.toml": [
+        "^0.1.89"
+      ]
+    },
+    "bytes": {
+      "rustman-core/Cargo.toml": [
+        "=1.12.1"
+      ],
+      "rustman-iot/Cargo.toml": [
+        "^1.10.1"
+      ]
+    },
+    "clap": {
+      "rustman-core/Cargo.toml": [
+        "=4.6.6"
+      ],
+      "rustman-iot/Cargo.toml": [
+        "^4.5.47"
+      ]
+    },
+    "futures-util": {
+      "Cargo.toml": [
+        "=0.3.34"
+      ],
+      "rustman-core/Cargo.toml": [
+        "^0.3.31"
+      ]
+    },
+    "serde": {
+      "Cargo.toml": [
+        "=1.0.229"
+      ],
+      "rustman-core/Cargo.toml": [
+        "=1.0.229"
+      ],
+      "rustman-iot/Cargo.toml": [
+        "^1.0.219"
+      ],
+      "rustman-storage/Cargo.toml": [
+        "^1.0.228"
+      ]
+    },
+    "serde_json": {
+      "Cargo.toml": [
+        "=1.0.151"
+      ],
+      "rustman-core/Cargo.toml": [
+        "=1.0.151"
+      ],
+      "rustman-iot/Cargo.toml": [
+        "^1.0.143"
+      ],
+      "rustman-storage/Cargo.toml": [
+        "^1.0.145"
+      ]
+    },
+    "thiserror": {
+      "Cargo.toml": [
+        "=2.0.20"
+      ],
+      "rustman-core/Cargo.toml": [
+        "=2.0.20"
+      ],
+      "rustman-iot/Cargo.toml": [
+        "^2.0.16"
+      ],
+      "rustman-storage/Cargo.toml": [
+        "^2.0.16"
+      ]
+    }
+  },
+  "provider_features": {
+    "Cargo.toml|rustman|rumqttc|normal|*": {
+      "default_features": false,
+      "features": []
+    },
+    "rustman-core/Cargo.toml|rustman-network|reqwest|normal|*": {
+      "default_features": false,
+      "features": [
+        "cookies",
+        "json",
+        "rustls-tls-native-roots-no-provider",
+        "stream"
+      ]
+    },
+    "rustman-core/Cargo.toml|rustman-runner|rumqttc|dev|*": {
+      "default_features": false,
+      "features": []
+    },
+    "rustman-core/Cargo.toml|rustman-network|rumqttc|normal|*": {
+      "default_features": false,
+      "features": [
+        "url",
+        "use-rustls-no-provider",
+        "websocket"
+      ]
+    },
+    "rustman-core/Cargo.toml|rustman-network|rustls|normal|*": {
+      "default_features": false,
+      "features": [
+        "std",
+        "tls12"
+      ]
+    },
+    "rustman-core/Cargo.toml|rustman-network|tokio-rustls|normal|*": {
+      "default_features": false,
+      "features": [
+        "tls12"
+      ]
+    },
+    "rustman-core/Cargo.toml|rustman-simulator|rustls|normal|*": {
+      "default_features": false,
+      "features": [
+        "std",
+        "tls12"
+      ]
+    },
+    "rustman-core/Cargo.toml|rustman-simulator|tokio-rustls|normal|*": {
+      "default_features": false,
+      "features": [
+        "tls12"
+      ]
+    },
+    "rustman-storage/Cargo.toml|rustman-storage-core|turso|normal|*": {
+      "default_features": false,
+      "features": [
+        "pure-rust-crypto"
+      ]
+    }
+  }
+}

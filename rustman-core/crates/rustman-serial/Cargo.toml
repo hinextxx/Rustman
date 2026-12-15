@@ -1,0 +1,18 @@
+[package]
+name = "rustman-serial"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+test-support = []
+transport = ["dep:tokio-serial"]
+
+[dependencies]
+serde.workspace = true
+tokio-serial = { version = "=5.5.0", default-features = false, optional = true }
+
+[lints]
+workspace = true

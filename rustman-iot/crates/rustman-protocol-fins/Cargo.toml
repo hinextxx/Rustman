@@ -1,0 +1,20 @@
+[package]
+name = "rustman-protocol-fins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+rustman-iot-api.workspace = true
+rustman-iot-runtime.workspace = true
+rustman-iot-simulator.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

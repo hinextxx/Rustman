@@ -1,0 +1,79 @@
+[workspace]
+members = [
+    "crates/rustman-iot-application",
+    "apps/rustman-iot-sim",
+    "apps/rustman-iotd",
+    "crates/rustman-iot-api",
+    "crates/rustman-iot-client",
+    "crates/rustman-iot-runtime",
+    "crates/rustman-iot-simulator",
+    "crates/rustman-protocol-modbus",
+    "crates/rustman-protocol-bacnet",
+    "crates/rustman-protocol-iec104",
+    "crates/rustman-protocol-dlt645",
+    "crates/rustman-protocol-ethernet-ip",
+    "crates/rustman-protocol-opcua",
+    "crates/rustman-protocol-s7",
+    "crates/rustman-protocol-fins",
+    "crates/rustman-protocol-mc",
+    "crates/rustman-protocol-snmp",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/hinextxx/Rustman"
+
+[workspace.dependencies]
+async-trait = "0.1.89"
+async-opcua = { version = "0.19.0", default-features = false, features = ["client", "server"] }
+bacnet-client = { version = "0.10.1", default-features = false }
+bacnet-encoding = { version = "0.10.1", default-features = false }
+bacnet-objects = { version = "0.10.1", default-features = false }
+bacnet-server = { version = "0.10.1", default-features = false }
+bacnet-services = { version = "0.10.1", default-features = false }
+bacnet-transport = { version = "0.10.1", default-features = false }
+bacnet-types = { version = "0.10.1", default-features = false, features = ["std"] }
+bytes = "1.10.1"
+clap = { version = "4.5.47", features = ["derive"] }
+iec104 = { version = "=0.5.1", default-features = false }
+plc-comm-slmp = { version = "5.1.2", default-features = false }
+rustman-iot-api = { path = "crates/rustman-iot-api" }
+rustman-iot-application = { path = "crates/rustman-iot-application" }
+rustman-iot-client = { path = "crates/rustman-iot-client" }
+rustman-iot-runtime = { path = "crates/rustman-iot-runtime" }
+rustman-iot-simulator = { path = "crates/rustman-iot-simulator" }
+rustman-protocol-modbus = { path = "crates/rustman-protocol-modbus" }
+rustman-protocol-bacnet = { path = "crates/rustman-protocol-bacnet" }
+rustman-protocol-iec104 = { path = "crates/rustman-protocol-iec104" }
+rustman-protocol-dlt645 = { path = "crates/rustman-protocol-dlt645" }
+rustman-protocol-ethernet-ip = { path = "crates/rustman-protocol-ethernet-ip" }
+rustman-protocol-opcua = { path = "crates/rustman-protocol-opcua" }
+rustman-protocol-s7 = { path = "crates/rustman-protocol-s7" }
+rustman-protocol-fins = { path = "crates/rustman-protocol-fins" }
+rustman-protocol-mc = { path = "crates/rustman-protocol-mc" }
+rustman-protocol-snmp = { path = "crates/rustman-protocol-snmp" }
+rust-ethernet-ip = { version = "1.2.1", default-features = false }
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1.0.143"
+rust7 = "0.1.2"
+snap7-proto = "0.1.0"
+thiserror = "2.0.16"
+tokio = { version = "=1.53.3", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-modbus = { version = "0.17.0", default-features = false, features = ["tcp", "tcp-server", "rtu", "rtu-server"] }
+tokio-serial = { version = "=5.5.0", default-features = false }
+tokio-util = "=0.7.20"
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3.20", features = ["env-filter", "fmt"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"

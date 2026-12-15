@@ -1,0 +1,46 @@
+{
+  "protocol": "modbus-rtu",
+  "bind": "REPLACE_WITH_SERVICE_PTY",
+  "options": {
+    "parity": {
+      "type": "text",
+      "value": "None"
+    },
+    "virtual_port": {
+      "type": "text",
+      "value": "true"
+    }
+  },
+  "devices": [
+    {
+      "id": "1",
+      "name": "Unit 1",
+      "enabled": true,
+      "options": {
+        "unit_id": {
+          "type": "unsigned",
+          "value": 1
+        }
+      }
+    }
+  ],
+  "points": [
+    {
+      "id": "counter",
+      "device_id": "1",
+      "name": "Counter",
+      "target": "holding:0",
+      "data_type": "uint16",
+      "value": {
+        "type": "unsigned",
+        "value": 42
+      },
+      "access": "read_only",
+      "simulation": {
+        "mode": "static"
+      },
+      "enabled": true,
+      "options": {}
+    }
+  ]
+}

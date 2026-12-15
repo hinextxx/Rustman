@@ -1,0 +1,35 @@
+[package]
+name = "rustman-iotd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustman-iot-api.workspace = true
+rustman-iot-runtime.workspace = true
+rustman-iot-simulator.workspace = true
+rustman-protocol-bacnet.workspace = true
+rustman-protocol-iec104.workspace = true
+rustman-protocol-dlt645.workspace = true
+rustman-protocol-modbus.workspace = true
+rustman-protocol-ethernet-ip.workspace = true
+rustman-protocol-opcua.workspace = true
+rustman-protocol-s7.workspace = true
+rustman-protocol-fins.workspace = true
+rustman-protocol-mc.workspace = true
+rustman-protocol-snmp.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+async-snmp = { version = "=0.18.1", default-features = false, features = ["agent"] }
+rustman-iot-application.workspace = true
+rustman-iot-client.workspace = true
+rustman-serial = { path = "../../../rustman-core/crates/rustman-serial", features = ["test-support"] }
+
+[lints]
+workspace = true
