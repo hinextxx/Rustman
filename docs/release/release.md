@@ -1,3 +1,5 @@
+Read the guide in [English](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md) · [简体中文](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.zh-CN.md) · [Deutsch](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.de.md)
+
 Rustman v0.1.1 adds a language switcher to the native desktop app. Open **Settings → General → Language** and choose **English**, **简体中文** or **Deutsch**. The change is immediate and each workspace remembers your choice.
 
 - **Follow system** selects a supported language at startup and falls back to English.

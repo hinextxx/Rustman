@@ -1,6 +1,10 @@
 <h1 align="center">Rustman</h1>
 
 <p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.de.md">Deutsch</a>
+</p>
+
+<p align="center">
   <strong>A native, local-first workspace for APIs, live traffic and industrial devices.</strong><br>
   Send a request, simulate the other end and turn the exchange into a repeatable check.
 </p>

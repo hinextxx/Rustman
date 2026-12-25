@@ -15,3 +15,13 @@ storaged = "storaged"
 [type.translations]
 extend-glob = ["catalog.rs"]
 extend-ignore-re = ['=> \("[^"\n]*\p{Han}[^"\n]*", "[^"\n]*"\),']
+
+# These German words resemble English typos. Keep checking the rest of the file.
+[type.german-readme]
+extend-glob = ["README.de.md"]
+extend-ignore-words-re = [
+    '^(?i:adresse|alle|als|deine|deines|ein|ende|exporte|finde|funktion)$',
+    '^(?i:interaktive|introspektion|ist|lokal|lokale|lokales|manuell|methode|objekt)$',
+    '^(?i:oder|ordner|paket|plattform|prozess|repositorys|separat|sie|signatur)$',
+    '^(?i:startet|szenario|temperatur|unter|vor)$',
+]
