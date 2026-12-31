@@ -22,6 +22,10 @@ impl WorkspaceViewState {
     pub(super) fn identity(&self) -> Option<(rustman_application::domain::WorkspaceId, PathBuf)> {
         self.active.as_ref().map(|active| (active.id, active.directory.clone()))
     }
+
+    pub(super) fn ready_for_update(&self) -> bool {
+        !self.busy && !self.frozen && self.pending.is_none() && self.active.is_some()
+    }
 }
 
 impl RustmanAppView {
@@ -97,34 +101,9 @@ impl RustmanAppView {
         let mut intents = Vec::new();
         if !self.workspaces.recovery {
             if let WorkspaceCommand::Select { generation, .. } = &mut command {
-                if !self.queue_websocket_payload(true, cx) { return false; }
-                if let Err(message) = self.grpc.update(cx, |view, cx| view.flush(cx)) {
-                    self.set_local_error_message(message, cx);
-                    return false;
-                }
-                if let Err(message) = self.nats.update(cx, |view, cx| view.flush(cx)) {
-                    self.set_local_error_message(message, cx);
-                    return false;
-                }
-                if let Err(message) = self.redis.update(cx, |view, cx| view.flush(cx)) {
-                    self.set_local_error_message(message, cx);
-                    return false;
-                }
-                if let Err(message) = self.coap.update(cx, |view, cx| view.flush(cx)) {
-                    self.set_local_error_message(message, cx);
-                    return false;
-                }
-                if let Err(message) = self.serial.update(cx, |view, cx| view.flush(cx)) {
-                    self.set_local_error_message(message, cx);
-                    return false;
-                }
-                self.session_save_generation = self.session_save_generation.wrapping_add(1);
+                let Some(save) = self.prepare_restart_session(false, cx) else { return false; };
                 *generation = self.session_save_generation;
-                intents.push(GuiIntent::SaveGuiSession {
-                    session: Box::new(self.gui_session_data(cx)),
-                    generation: *generation,
-                    acknowledge: false,
-                });
+                intents.push(save);
             }
         }
         intents.push(GuiIntent::Workspace(command));
@@ -149,6 +128,29 @@ impl RustmanAppView {
                 false
             }
         }
+    }
+
+    pub(super) fn prepare_restart_session(
+        &mut self,
+        acknowledge: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<GuiIntent> {
+        if !self.queue_websocket_payload(true, cx) { return None; }
+        let flushed = self.grpc.update(cx, |view, cx| view.flush(cx))
+            .and_then(|_| self.nats.update(cx, |view, cx| view.flush(cx)))
+            .and_then(|_| self.redis.update(cx, |view, cx| view.flush(cx)))
+            .and_then(|_| self.coap.update(cx, |view, cx| view.flush(cx)))
+            .and_then(|_| self.serial.update(cx, |view, cx| view.flush(cx)));
+        if let Err(message) = flushed {
+            self.set_local_error_message(message, cx);
+            return None;
+        }
+        self.session_save_generation = self.session_save_generation.wrapping_add(1);
+        Some(GuiIntent::SaveGuiSession {
+            session: Box::new(self.gui_session_data(cx)),
+            generation: self.session_save_generation,
+            acknowledge,
+        })
     }
 
     fn prompt_workspace_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -261,7 +263,7 @@ impl RustmanAppView {
             WorkspaceUpdate::Selected { directory } => {
                 self.workspaces.next_launch = Some(directory);
                 self.workspaces.pending = None;
-                self.begin_workspace_restart(cx);
+                self.begin_restart(cx);
             }
             WorkspaceUpdate::Canceled => {
                 self.workspaces.pending = None;
@@ -279,7 +281,8 @@ impl RustmanAppView {
         cx.notify();
     }
 
-    fn begin_workspace_restart(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn begin_restart(&mut self, cx: &mut Context<Self>) {
+        self.software_update.cancel_download();
         self.workspaces.frozen = true;
         self.workspaces.restart = true;
         let grpc = self.grpc.update(cx, |view, cx| {
@@ -356,7 +359,11 @@ impl RustmanAppView {
 
     pub(super) fn workspace_restart_failed(&mut self, message: String, cx: &mut Context<Self>) {
         self.workspaces.frozen = true;
-        self.workspaces.failure = Some(format!("{message}. Rustman did not restart. The selected directory remains saved for the next launch; old runtime admission remains closed."));
+        self.workspaces.failure = Some(if self.software_update.restarting() {
+            format!("{} {message}", tr("Rustman could not restart. The update was not installed."))
+        } else {
+            format!("{message}. Rustman did not restart. The selected directory remains saved for the next launch; old runtime admission remains closed.")
+        });
         cx.notify();
     }
 }

@@ -85,6 +85,12 @@ Unter **Über diesen Mac** siehst du, ob dein Mac einen Apple-Chip oder einen In
 
 Die macOS-App trägt eine Ad-hoc-Signatur und wurde von Apple nicht beglaubigt. Die Archive für Windows und Linux sind unsigniert. Dein Betriebssystem kann den Start blockieren. Lass bei portablen Paketen alle Hilfsprogramme im selben Ordner wie die Hauptanwendung. Für Windows und Linux laufen automatisierte Paket- und Ablaufprüfungen. Die interaktive Bedienung wird bislang nur unter macOS geprüft.
 
+### Softwareupdates
+
+Wenn du v0.1.1 oder eine ältere Version verwendest, installiere **v0.1.2** zunächst manuell. Wähle das passende Paket aus der Tabelle. Dateien mit den Endungen `.full.tar.gz` und `.delta.tar.gz` sind für das Updateprogramm bestimmt.
+
+Unter **Einstellungen → Allgemein → Softwareupdates** kannst du nach einer stabilen Version suchen oder die Prüfung beim Start für diesen Arbeitsbereich abschalten. Lies die Versionshinweise und wähle **Update herunterladen** und anschließend **Installieren und neu starten**. Rustman prüft die Signatur der Versionsdaten und lädt nach Möglichkeit ein kleineres, passendes Delta. Bei Bedarf lädt die App das vollständige Update. Behalte den Namen `Rustman.app` oder `Rustman` bei und speichere persönliche Dateien außerhalb des Installationsordners. [Anleitung zu Updates und Wiederherstellung auf Englisch](docs/release/software-updates.md)
+
 ### Sprache der Oberfläche
 
 Ab **v0.1.1** kannst du über das Zahnrad in der Seitenleiste im ersten Abschnitt die Sprache wählen. Klicke auf die Screenshots, um dieselbe REST-Anfrage in den drei Sprachen zu vergleichen.

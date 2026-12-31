@@ -296,6 +296,7 @@ impl RustmanAppView {
             },
             settings: GuiSettingsDraft {
                 language: self.settings.language,
+                skip_update_check: !self.software_update.check_on_startup,
                 background: self
                     .settings
                     .theme_background_select
@@ -462,6 +463,9 @@ impl RustmanAppView {
     }
 
     pub(crate) fn request_shutdown(&mut self, cx: &mut Context<Self>) {
+        if crate::updater::awaiting_confirmation() {
+            return;
+        }
         if self.workspaces.frozen {
             return;
         }
@@ -529,6 +533,9 @@ impl RustmanAppView {
             ],
             cx,
         );
+        if self.shutdown_pending {
+            self.software_update.cancel_download();
+        }
     }
 
     pub(super) fn confirm_unsaved_shutdown(&mut self, message: String, cx: &mut Context<Self>) {

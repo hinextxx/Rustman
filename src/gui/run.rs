@@ -31,6 +31,7 @@ enum StartedController {
     Native {
         controller: Box<NativeGuiController>,
         storage: Box<NativeStorageSession>,
+        session_loaded: bool,
     },
     Blocked(BlockedController),
 }
@@ -41,6 +42,7 @@ impl StartedController {
             Self::Native {
                 controller,
                 storage,
+                ..
             } => {
                 controller.run().await?;
                 storage.close().await
@@ -167,6 +169,7 @@ async fn load_native_controller(
         StartedController::Native {
             controller: Box::new(controller),
             storage: Box::new(storage),
+            session_loaded: session_error.is_none(),
         },
         session,
         combine_startup_errors(notice, session_error),
@@ -319,7 +322,20 @@ pub fn run_native_gui() -> anyhow::Result<()> {
                 )
             }
         };
-        if startup_tx.send((session, error)).is_ok() {
+        // A successful migration can also carry a notice. Startup health must not
+        // depend on a message intended for display.
+        let loaded = matches!(&controller, StartedController::Native { session_loaded: true, .. });
+        if !loaded && crate::updater::awaiting_confirmation() {
+            // Never offer recovery or editing while the helper can still roll back.
+            match controller {
+                StartedController::Native { storage, .. } => { let _ = storage.close().await; }
+                StartedController::Blocked(blocked) => {
+                    if let Some(recovery) = blocked.recovery { recovery.close().await; }
+                }
+            }
+            return;
+        }
+        if startup_tx.send((session, error, loaded)).is_ok() {
             let result = controller.run().await;
             let cleanup = nats_shutdown.shutdown().await.map_err(|error| error.to_string());
             let redis_cleanup = redis_shutdown.shutdown().await.map_err(|error| error.to_string());
@@ -443,7 +459,7 @@ pub fn run_native_gui() -> anyhow::Result<()> {
         ]);
 
         cx.spawn(async move |cx| {
-            let Ok((session, session_error)) = startup_rx.await else {
+            let Ok((session, session_error, session_loaded)) = startup_rx.await else {
                 cx.update(|cx| cx.quit());
                 return;
             };
@@ -511,6 +527,7 @@ pub fn run_native_gui() -> anyhow::Result<()> {
                                     local_services,
                                     persisted_session: session,
                                     session_load_error: session_error,
+                                    session_loaded,
                                 },
                                 window,
                                 cx,
@@ -540,6 +557,9 @@ pub fn run_native_gui() -> anyhow::Result<()> {
                     let content = match content {
                         Ok(content) => content,
                         Err(_) => {
+                            if crate::updater::awaiting_confirmation() {
+                                cx.defer(|cx| cx.quit());
+                            }
                             log_to_file(
                                 &log_path_for_window,
                                 "GUI: panic while building main view; using fallback",

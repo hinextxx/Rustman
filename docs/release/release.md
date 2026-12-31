@@ -1,10 +1,12 @@
 Read the guide in [English](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md) · [简体中文](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.zh-CN.md) · [Deutsch](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.de.md)
 
-Rustman v0.1.1 adds a language switcher to the native desktop app. Open **Settings → General → Language** and choose **English**, **简体中文** or **Deutsch**. The change is immediate and each workspace remembers your choice.
+Rustman v0.1.2 introduces signed in-app updates. Install this version manually once if you are running v0.1.1 or earlier. Future releases can use smaller binary deltas for the desktop and its helpers.
 
-- **Follow system** selects a supported language at startup and falls back to English.
-- Switching languages updates navigation, request editors, service controls, point tables and keyboard shortcuts. Request content, scripts and saved names keep their original text.
-- The desktop now uses GPUI Kit 1.1.0 and GPUI Fast 0.1.24. Keyboard shortcut rows and REST settings have distinct accessibility IDs to prevent crashes when assistive technology is active.
+- Open **Settings → General → Software updates** to check for a stable release or disable startup checks for this workspace.
+- Review the release notes and approve the download. If a matching delta fails, Rustman retries with the complete signed update.
+- Select **Install and restart** when ready. Rustman saves drafts and closes its services before installing. The previous application is kept until the new one confirms startup.
+
+Use one of the four packages below for manual installation. The additional full and delta archives, JSON feeds and signatures are for the updater. [Update and recovery guide](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/docs/release/software-updates.md)
 
 [Compare the three interfaces](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md#interface-languages) · [Client screenshots](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md#client-gallery) · [Protocol matrix](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md#protocol-support) · [Examples](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/docs/examples/README.md)
 
@@ -14,12 +16,12 @@ Download one package and compare its SHA-256 with the matching line in **SHA256S
 
 | Platform | File | Installation |
 | --- | --- | --- |
-| macOS · Apple silicon | `Rustman-0.1.1-macos-arm64.dmg` | Open the DMG. Drag Rustman onto Applications and eject the disk. |
-| macOS · Intel | `Rustman-0.1.1-macos-x86_64.dmg` | Use the Intel image and follow the same steps. |
-| Windows · x64 | `Rustman-0.1.1-windows-x86_64.zip` | Extract the folder and run `rustman.exe`. |
-| Linux · x86-64 | `Rustman-0.1.1-linux-x86_64.tar.gz` | Extract the folder and run `./rustman` in an X11 session. Built on Ubuntu 24.04. |
+| macOS · Apple silicon | `Rustman-0.1.2-macos-arm64.dmg` | Open the DMG. Drag Rustman onto Applications and eject the disk. |
+| macOS · Intel | `Rustman-0.1.2-macos-x86_64.dmg` | Use the Intel image and follow the same steps. |
+| Windows · x64 | `Rustman-0.1.2-windows-x86_64.zip` | Extract the folder and run `rustman.exe`. |
+| Linux · x86-64 | `Rustman-0.1.2-linux-x86_64.tar.gz` | Extract the folder and run `./rustman` in an X11 session. Built on Ubuntu 24.04. |
 
-The macOS app is version 0.1.1, build 3. Both Mac builds use ad hoc signing and have no Apple Developer ID signature or notarization. Windows and Linux builds are unsigned. Your OS may block the app. Keep all helper executables together. [Verification commands](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md#quick-start)
+The macOS app is version 0.1.2, build 4. Both Mac builds use ad hoc signing and have no Apple Developer ID signature or notarization. Windows and Linux builds are unsigned. Your OS may block the app. Keep all helper executables together. [Verification commands](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md#quick-start)
 
 ## First request
 

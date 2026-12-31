@@ -1,0 +1,14 @@
+[package]
+name = "rustman-update-patch"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "update_patch"
+path = "../../../examples/update_patch.rs"
+
+[dependencies]
+bsdiff = "=0.2.1"
+
+[workspace]

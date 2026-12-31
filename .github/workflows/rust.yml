@@ -64,6 +64,11 @@ jobs:
         run: |
           set -o pipefail
           scripts/rustman/verify-quality.sh "${{ matrix.gate }}" 2>&1 | tee acceptance/verification/quality.log
+      - name: Verify signed full and incremental updates with a temporary key
+        if: matrix.gate == 'desktop'
+        run: |
+          export OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+          bash scripts/rustman/verify-updater.sh
       - name: Keep platform-specific quality evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -106,6 +111,10 @@ jobs:
         run: python scripts/rustman/check-meter-sources.py
       - name: Build and verify the desktop archive
         run: python scripts/rustman/package_portable.py
+      - name: Exercise native installer handoff and rollback
+        env:
+          RUSTMAN_ACCEPTANCE_ROOT: ${{ github.workspace }}/acceptance
+        run: cargo run --locked --release --example update_install -- "${{ github.workspace }}/acceptance"
       - name: Keep portable app and checksum
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
@@ -169,6 +178,10 @@ jobs:
           source scripts/rustman/paths.sh
           cp "$RUSTMAN_PACKAGE_DIR/package-provenance.json" acceptance/verification/
           cp "$RUSTMAN_PACKAGE_DIR/Rustman.app/Contents/Resources/ThirdParty/inventory.json" acceptance/verification/source-notices.json
+      - name: Exercise native installer handoff and rollback
+        run: |
+          source scripts/rustman/paths.sh
+          cargo run --locked --release --example update_install -- "$RUSTMAN_ACCEPTANCE_ROOT"
       - name: Build and verify the drag-to-Applications DMG
         run: |
           set -euo pipefail

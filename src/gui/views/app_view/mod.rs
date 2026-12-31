@@ -106,6 +106,7 @@ mod catalog_navigation;
 mod graphql;
 mod workspace_backup;
 mod workspaces;
+mod software_update;
 use graphql::workspace::GraphqlState;
 mod coap;
 mod nats;
@@ -573,6 +574,7 @@ pub struct RustmanAppView {
     local_services: LocalServicesState,
     right_panel: RightPanelState,
     settings: SettingsState,
+    software_update: software_update::SoftwareUpdate,
     session_save_generation: u64,
     shutdown_pending: bool,
     focus_handle: FocusHandle,
@@ -589,6 +591,7 @@ pub(crate) struct RustmanAppDependencies {
     pub(crate) local_services: (LocalSimulators, LocalSimulatorEvents),
     pub(crate) persisted_session: GuiSessionData,
     pub(crate) session_load_error: Option<String>,
+    pub(crate) session_loaded: bool,
 }
 
 fn push_realtime_log(
@@ -634,6 +637,7 @@ impl RustmanAppView {
             local_services,
             persisted_session,
             session_load_error,
+            session_loaded,
         } = dependencies;
         let serial =
             cx.new(|cx| serial::SerialWorkspace::new(network.0.clone(), tx.clone(), _window, cx));
@@ -806,14 +810,20 @@ impl RustmanAppView {
                             }
                             GuiUpdate::EnvironmentEditor { operation, result } => this.apply_environment_editor(operation, result, cx),
                             GuiUpdate::Feedback(feedback) => {
+                                if matches!(feedback.severity, crate::gui::update::FeedbackSeverity::Error) {
+                                    this.pause_update_on_save_error(cx);
+                                }
                                 this.show_action_feedback(feedback, cx);
                             }
                             GuiUpdate::DiagnosticPreview { snapshot } => this.open_diagnostic_preview(snapshot, cx),
                             GuiUpdate::NativeMigrationPreview { content } => {
                                 this.open_native_migration_preview(content, cx);
                             }
-                            GuiUpdate::GuiSessionSaved { generation } => {
-                                if generation == this.session_save_generation {
+                            GuiUpdate::GuiSessionSaveCompleted { generation, saved } => {
+                                if this.update_session_saved(generation, saved, cx) {
+                                    continue;
+                                }
+                                if saved && generation == this.session_save_generation {
                                     this.set_local_toast_message("GUI draft saved", cx);
                                 }
                             }
@@ -845,7 +855,9 @@ impl RustmanAppView {
                                 );
                             }
                             GuiUpdate::Quit => {
-                                if this.workspaces.restart {
+                                if this.software_update.restarting() {
+                                    this.install_after_shutdown(cx);
+                                } else if this.workspaces.restart {
                                     crate::gui::relaunch::after_shutdown(cx);
                                 } else {
                                     cx.quit();
@@ -1182,6 +1194,10 @@ impl RustmanAppView {
                 expand_navigation: persisted_session.settings.expand_navigation,
                 sidebar_on_left: persisted_session.settings.sidebar_on_left,
             },
+            software_update: software_update::SoftwareUpdate::new(
+                !persisted_session.settings.skip_update_check,
+                session_loaded,
+            ),
             session_save_generation: 0,
             shutdown_pending: false,
             focus_handle,
@@ -1452,13 +1468,15 @@ impl Render for RustmanAppView {
         self.sync_simulation_rule_policy(window, cx);
         use gpui_kit::component::StyledExt as _;
         if self.workspaces.frozen {
+            let updating = self.software_update.restarting();
             return v_flex().size_full().p_6().gap_4().justify_center().items_center()
                 .bg(cx.theme().background)
-                .child(gpui_kit::component::label::Label::new(tr("Switching workspace")).font_semibold())
-                .child(gpui_kit::component::label::Label::new(self.workspaces.failure.clone().unwrap_or_else(|| "Saving drafts and closing owned connections, services and databases before restart...".into())).max_w(px(640.)).whitespace_normal())
+                .child(gpui_kit::component::label::Label::new(tr(if updating { "Updating Rustman" } else { "Switching workspace" })).font_semibold())
+                .child(gpui_kit::component::label::Label::new(self.workspaces.failure.clone().unwrap_or_else(|| tr("Saving drafts and closing owned connections, services and databases before restart...").into())).max_w(px(640.)).whitespace_normal())
                 .when(self.workspaces.failure.is_some(), |this| this.child(Button::new("workspace-shutdown-failed-quit").label(tr("Quit Rustman")).on_click(|_, _, cx| cx.quit())))
                 .into_any_element();
         }
+        self.on_update_startup(window, cx);
         let sidebar_on_left = self.settings.sidebar_on_left && self.workspace_utilities_visible();
         let last_error = self
             .snapshot
@@ -1542,6 +1560,17 @@ impl Render for RustmanAppView {
             )
             .into_any_element();
 
+        if crate::updater::awaiting_confirmation() {
+            // Paint the real workspace for the launch check, but do not admit edits
+            // on an installation that may still be rolled back.
+            return div()
+                .relative().size_full()
+                .capture_key_down(|_, _, cx| cx.stop_propagation())
+                .child(content)
+                .child(v_flex().absolute().inset_0().occlude().items_center().justify_center()
+                    .bg(cx.theme().background).child(tr("Checking workspace...")))
+                .into_any_element();
+        }
         div()
             .size_full()
             .track_focus(&self.focus_handle)
@@ -1581,6 +1610,7 @@ impl Focusable for RustmanAppView {
 
 impl Drop for RustmanAppView {
     fn drop(&mut self) {
+        self.software_update.cancel_download();
         let _ = self.protocol.sessions.send(ProtocolCommand::Shutdown);
         let _ = self.industrial.runtime.send(IndustrialCommand::Shutdown);
         self.industrial.dlt645_runtime.stop();

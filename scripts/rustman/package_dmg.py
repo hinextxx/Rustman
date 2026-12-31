@@ -9,6 +9,7 @@ import dmgbuild
 from ds_store import DSStore
 
 from package_evidence import sha256, verify
+from update_packages import make_full
 
 
 POSITIONS = {"Rustman.app": (157, 209), "Applications": (483, 209)}
@@ -78,6 +79,7 @@ def main():
         # Hiding the extension would add FinderInfo to the signed app.
     })
     verify_image(image, manifest, args.architecture)
+    make_full(app, args.output, f"macos-{args.architecture}", version)
     image.with_suffix(".dmg.sha256").write_text(f"{sha256(image)}  {image.name}\n")
 
 

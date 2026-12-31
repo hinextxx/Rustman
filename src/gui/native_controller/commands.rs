@@ -1183,28 +1183,26 @@ impl NativeGuiController {
                 acknowledge,
             } => {
                 self.session_save_generation = None;
-                let repository = self
-                    .session_repository
-                    .as_ref()
-                    .ok_or("Native GUI session storage is unavailable")?;
-                match repository.save(&session, self.session_revision).await {
+                let result = match self.session_repository.as_ref() {
+                    Some(repository) => repository.save(&session, self.session_revision).await
+                        .map_err(|error| format!("GUI draft is not saved: {error}. Edits remain in memory; use Save to retry.")),
+                    None => Err("Native GUI session storage is unavailable".to_string()),
+                };
+                self.session_save_failed = result.is_err();
+                if acknowledge {
+                    let _ = self.tx.send(GuiUpdate::GuiSessionSaveCompleted {
+                        generation,
+                        saved: result.is_ok(),
+                    }).await;
+                }
+                match result {
                     Ok(revision) => {
                         self.session_revision = Some(revision);
-                        self.session_save_failed = false;
                         self.session_save_generation = Some(generation);
+                        Ok(())
                     }
-                    Err(error) => {
-                        self.session_save_failed = true;
-                        return Err(format!("GUI draft is not saved: {error}. Edits remain in memory; use Save to retry."));
-                    }
+                    Err(error) => Err(error),
                 }
-                if acknowledge {
-                    let _ = self
-                        .tx
-                        .send(GuiUpdate::GuiSessionSaved { generation })
-                        .await;
-                }
-                Ok(())
             }
             GuiIntent::PreviewNativeMigration => {
                 Err("This workspace already uses native Rustman storage".into())

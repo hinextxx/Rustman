@@ -10,6 +10,7 @@ import tomllib
 import xml.etree.ElementTree as ET
 
 from package_evidence import MANIFESTS, ROOT, command, notices, provenance, sha256, verify
+from update_packages import make_full, write_marker
 
 
 BINARIES = {
@@ -75,6 +76,8 @@ def main():
                 shutil.copy2(target / "release" / (binary + SUFFIX), stage)
         shutil.copy2(ROOT / "LICENSE", stage)
         notices(stage / "ThirdParty")
+        platform_id = system + "-x86_64"
+        write_marker(stage, platform_id, version)
         manifest = evidence / "package-provenance.json"
         provenance(stage, manifest)
         extension = "zip" if system == "windows" else "gztar"
@@ -83,6 +86,7 @@ def main():
         shutil.unpack_archive(archive, extracted)
         verify(extracted / "Rustman", manifest)
         smoke(extracted / "Rustman", extracted)
+        make_full(extracted / "Rustman", output, platform_id, version)
         archive.with_name(archive.name + ".sha256").write_text(
             f"{sha256(archive)}  {archive.name}\n", encoding="ascii", newline="\n")
 

@@ -192,6 +192,7 @@ impl RustmanAppView {
         v_flex()
             .gap(px(12.))
             .child(self.render_language_picker(cx))
+            .child(self.render_software_update(cx))
             .child(Button::new("keyboard-shortcuts")
                 .label(tr("Keyboard shortcuts"))
                 .tooltip_with_action(tr("Show keyboard shortcuts"), &crate::gui::actions::ShowShortcuts, None)

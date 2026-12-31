@@ -1,6 +1,10 @@
 mod gui;
+mod updater;
 
 fn main() -> anyhow::Result<()> {
+    if updater::startup()? {
+        return Ok(());
+    }
     run_desktop()
 }
 

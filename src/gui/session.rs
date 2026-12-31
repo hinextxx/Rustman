@@ -619,6 +619,9 @@ pub enum Language {
 #[serde(default)]
 pub struct GuiSettingsDraft {
     pub language: Language,
+    // The exact-round-trip reader must still accept workspaces saved before this toggle.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub skip_update_check: bool,
     pub background: String,
     pub accent: String,
     pub expand_navigation: bool,
@@ -629,6 +632,7 @@ impl Default for GuiSettingsDraft {
     fn default() -> Self {
         Self {
             language: Language::default(),
+            skip_update_check: false,
             background: "Dark".to_string(),
             accent: "Cyan".to_string(),
             expand_navigation: false,

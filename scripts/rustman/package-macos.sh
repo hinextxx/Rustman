@@ -73,9 +73,9 @@ cat > "$contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.1</string>
+    <string>0.1.2</string>
     <key>CFBundleVersion</key>
-    <string>3</string>
+    <string>4</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.developer-tools</string>
     <key>LSMinimumSystemVersion</key>
@@ -124,6 +124,10 @@ with plist_path.open("wb") as file:
 (contents / "MacOS" / "Rustman").rename(contents / "MacOS" / "RustmanAcceptance")
 PY
     env -u RUSTMAN_GUI_STORAGE_DIR "$macos/RustmanAcceptance" --check-storage-isolation
+else
+    # Include the inventory in the bundle seal. CodeResources is created by codesign.
+    version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$contents/Info.plist")"
+    python3 "$root/scripts/rustman/update_packages.py" marker "$app" "macos-$(uname -m)" "$version"
 fi
 
 if command -v codesign >/dev/null 2>&1; then

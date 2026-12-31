@@ -7,7 +7,7 @@ use rustman_application::workspace_backup::{ArchivePolicy, ARCHIVE_WARNING};
 
 #[derive(Default)]
 pub(super) struct BackupViewState {
-    busy: bool,
+    pub(super) busy: bool,
 }
 
 impl BackupViewState {

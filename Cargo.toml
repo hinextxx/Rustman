@@ -1,7 +1,7 @@
 [package]
 name = "rustman"
 description = "A modern, native, multi-protocol API and industrial protocol client."
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.100"
 license = "MIT"
@@ -27,14 +27,22 @@ apollo-parser = "=0.8.6"
 arboard = { version = "=3.6.1", default-features = false, optional = true }
 async-trait = "=0.1.91"
 base64 = "=0.22.1"
+bsdiff = "=0.2.1"
 chrono = { version = "=0.4.42", default-features = false, features = ["clock", "serde"] }
 csv = "=1.4.0"
 directories = "=6.0.0"
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }
+flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
 gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-fast", "assets", "tree-sitter", "x11", "web-threads"] }
+reqwest = { version = "=0.12.23", default-features = false, features = ["blocking", "rustls-tls-native-roots-no-provider"] }
 rumqttc = { version = "=0.25.1", default-features = false }
+semver = "=1.0.28"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.151"
+sha2 = { version = "=0.10.9", default-features = false, features = ["force-soft"] }
 sys-locale = "=0.3.2"
+tar = { version = "=0.4.46", default-features = false }
+tempfile = "=3.27.0"
 thiserror = "=2.0.20"
 tokio = { version = "=1.53.3", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
 tokio-util = { version = "=0.7.20", features = ["rt"] }

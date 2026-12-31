@@ -85,8 +85,9 @@ pub enum GuiUpdate {
     NativeMigrationPreview {
         content: String,
     },
-    GuiSessionSaved {
+    GuiSessionSaveCompleted {
         generation: u64,
+        saved: bool,
     },
     HostShutdownFailed { message: String },
     ShutdownFailed {

@@ -80,6 +80,13 @@
     }
   },
   "provider_features": {
+    "Cargo.toml|rustman|reqwest|normal|*": {
+      "default_features": false,
+      "features": [
+        "blocking",
+        "rustls-tls-native-roots-no-provider"
+      ]
+    },
     "Cargo.toml|rustman|rumqttc|normal|*": {
       "default_features": false,
       "features": []

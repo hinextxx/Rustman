@@ -582,6 +582,10 @@ impl RustmanAppView {
                 .child(Button::new("quick-open").ghost().xsmall().icon(IconName::Search)
                     .accessibility_label(tr("Quick Open")).tooltip(tr("Quick Open (Cmd/Ctrl+P)"))
                     .on_click(_cx.listener(|this, _, window, cx| this.open_quick_open(window, cx))))
+                .when(self.software_update.has_offer() && self.active_module != AppModule::Settings, |row| row
+                    .child(Button::new("open-software-update").ghost().xsmall()
+                        .label(tr("Update available"))
+                        .on_click(_cx.listener(|this, _, _, cx| this.set_module(AppModule::Settings, cx)))))
                 .children({
                     #[cfg(feature = "acceptance")]
                     { Some(self.acceptance_controls(_cx)) }

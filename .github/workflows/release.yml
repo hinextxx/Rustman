@@ -11,7 +11,7 @@ on:
         description: Release version including the v prefix
         required: true
         type: string
-        default: v0.1.1
+        default: v0.1.2
 
 permissions:
   actions: read
@@ -25,7 +25,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
     permissions:
       actions: read
       contents: write
@@ -76,16 +76,33 @@ jobs:
             cp "packages/$platform/$name" "dist/$name"
             (cd dist && sha256sum "$name") > expected
             cmp expected "packages/$platform/$name.sha256"
-            cat expected >> dist/SHA256SUMS
           done
-          (cd dist && sha256sum -c SHA256SUMS)
+          gh api "repos/$GH_REPO/releases/latest" > previous-release.json
+          sed "s/RELEASE_TAG/$TAG/g" docs/release/release.md > notes.md
+          printf '\n[Build and package verification](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GH_REPO" "$RUN_ID" >> notes.md
+      - name: Build the pinned binary patch tool from this checkout
+        run: |
+          set -euo pipefail
+          source scripts/rustman/paths.sh
+          cargo build --manifest-path scripts/rustman/update-patch/Cargo.toml --locked --release
+          echo "PATCH_TOOL=$CARGO_TARGET_DIR/release/update_patch" >> "$GITHUB_ENV"
+      - name: Rebuild complete and incremental updates against package evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/rustman/update_release.py prepare --version "$VERSION" --patch-tool "$PATCH_TOOL"
+      - name: Sign update feeds and verify with the pinned public key
+        env:
+          RUSTMAN_UPDATE_PRIVATE_KEY: ${{ secrets.RUSTMAN_UPDATE_PRIVATE_KEY }}
+        run: python3 scripts/rustman/update_release.py sign
       - name: Publish after checking the uploaded draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sed "s/RELEASE_TAG/$TAG/g" docs/release/release.md > notes.md
-          printf '\n[Build and package verification](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GH_REPO" "$RUN_ID" >> notes.md
+          (cd dist && sha256sum Rustman-* > SHA256SUMS && sha256sum -c SHA256SUMS)
+          count="$(find dist -type f | wc -l)"
+          # Four installers, four complete updates, four signed feeds, checksums and up to four deltas.
+          (( count >= 17 && count <= 21 ))
           test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
             echo "A release or tag already exists. Choose an unused version."
@@ -96,7 +113,7 @@ jobs:
             [.[] | select(.draft and (.prerelease | not) and .tag_name == $tag and .target_commitish == $sha)]
             | if length == 1 then .[0].assets else error("Unexpected draft") end
           ' > assets.json
-          jq -e 'length == 5' assets.json
+          jq -e --argjson count "$count" 'length == $count' assets.json
           mkdir readback
           for file in dist/*; do
             name="$(basename "$file")"
@@ -107,5 +124,5 @@ jobs:
           test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           gh release edit "$TAG" --draft=false --latest
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
-          gh api "repos/$GH_REPO/releases/latest" | jq -e --arg tag "$TAG" '
-            .tag_name == $tag and .draft == false and .prerelease == false and (.assets | length == 5)'
+          gh api "repos/$GH_REPO/releases/latest" | jq -e --arg tag "$TAG" --argjson count "$count" '
+            .tag_name == $tag and .draft == false and .prerelease == false and (.assets | length == $count)'
