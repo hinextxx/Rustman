@@ -44,7 +44,13 @@ For **Redis**, enter `redis://IP:port/db` with database 0-15. Reads use explicit
 Connect and Execute; SCAN's **Next page** follows only the matching retained
 cursor. PubSub owns an independent subscription, and publication is explicit;
 Redis PubSub is not database-isolated. Binary inspection/export retains exact
-received bytes. TLS, credentials, DNS and cluster routing are unavailable.
+received bytes. Cluster routing is unavailable.
+
+For TLS, enter `rediss://IP:port/db`, select a matching TLS profile with the
+server's CA, then choose anonymous access or enter a session-only ACL username
+and password in **Security**. The profile can include a client certificate.
+Use plaintext only for anonymous operations on a trusted network.
+See the [Redis connection guide](design/redis-debugging.md).
 
 In **Writes**, author one key/value and condition, then **Review SET**. The bounded
 dialog freezes resolved bytes and expiry policy; confirm only that reviewed
