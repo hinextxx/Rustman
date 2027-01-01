@@ -11,7 +11,7 @@ on:
         description: Release version including the v prefix
         required: true
         type: string
-        default: v0.1.2
+        default: v0.1.3
 
 permissions:
   actions: read
@@ -73,6 +73,19 @@ jobs:
               .source_commit == $sha and .tracked_diff_sha256 ==
               "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             ' "evidence/$platform/package-provenance.json"
+            full="packages/$platform/Rustman-$VERSION-$platform.full.tar.gz"
+            digest="$(sha256sum "$full" | cut -d' ' -f1)"
+            native="evidence/$platform/native-update.json"
+            jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" --arg platform "$platform" --arg digest "$digest" '
+              .source_commit == $sha and .version == $version and .platform == $platform
+              and .archive_sha256 == $digest and .workspace_preserved == true
+              and .previous_workspace_readback == true
+              and ((.first_frame == "confirmed" and .rollback == "blocked-workspace")
+                or (.rollback == "blocked-log-directory" and (
+                  (($platform | startswith("macos-")) and .first_frame == "unavailable-no-metal")
+                  or ($platform == "windows-x86_64" and .first_frame == "unavailable-no-windows-display"))))
+            ' "$native"
+            jq -r '"- \(.platform) installer checked rollback with \(.rollback), first frame \(.first_frame)"' "$native" >> "$GITHUB_STEP_SUMMARY"
             cp "packages/$platform/$name" "dist/$name"
             (cd dist && sha256sum "$name") > expected
             cmp expected "packages/$platform/$name.sha256"

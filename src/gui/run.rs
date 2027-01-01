@@ -374,7 +374,12 @@ pub fn run_native_gui() -> anyhow::Result<()> {
         let relaunch_available = crate::gui::relaunch::configure(cx);
         log_to_file(&log_path_for_app, if relaunch_available { "GUI: verified workspace relaunch target" } else { "GUI: workspace switch requires explicit reopen" });
         log_to_file(&log_path_for_app, "GUI: gpui_component init");
-        cx.activate(true);
+        let background = crate::gui::relaunch::background_development();
+        if background {
+            cx.set_activation_policy(ActivationPolicy::Accessory);
+        } else {
+            cx.activate(true);
+        }
 
         // Keybindings
         cx.bind_keys([
@@ -494,6 +499,8 @@ pub fn run_native_gui() -> anyhow::Result<()> {
                     bounds.origin.y = bounds.origin.y.floor();
                 }
                 let window_options = WindowOptions {
+                    focus: !background,
+                    show: !background,
                     titlebar: Some(TitleBar::title_bar_options()),
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(minimum_size),
@@ -506,7 +513,9 @@ pub fn run_native_gui() -> anyhow::Result<()> {
                 log_to_file(&log_path_for_app, "GUI: starting window creation");
                 gpui_kit::open_window(window_options, cx, move |window, cx| {
                     log_to_file(&log_path_for_window, "GUI: window opened");
-                    window.activate_window();
+                    if !background {
+                        window.activate_window();
+                    }
                     window.set_window_title(APP_DISPLAY_NAME);
 
                     Theme::change(ThemeMode::Dark, Some(window), cx);

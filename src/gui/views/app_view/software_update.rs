@@ -1,6 +1,6 @@
 //! Nonblocking update UI. Only the updater handles release metadata and files.
 use super::*;
-use crate::updater::{self, Progress, Release, Staged};
+use crate::updater::{self, Failure, Progress, Release, Staged};
 use gpui_kit::component::{
     dialog::DialogButtonProps, label::Label, progress::Progress as ProgressBar, switch::Switch,
     Disableable as _, StyledExt as _,
@@ -14,15 +14,29 @@ enum Status {
     Idle,
     Checking,
     Current,
-    CheckFailed,
+    Failed(Failure),
     Available(Release),
     Downloading {
         progress: Option<Progress>,
         cancel: CancellationToken,
     },
-    DownloadFailed,
     Ready(Release, Box<Staged>),
     Installing,
+}
+
+fn recovery(reason: Failure) -> &'static str {
+    match reason {
+        Failure::Network => "Check your internet connection and retry the update.",
+        Failure::Storage => "Free space on the installation drive, then check for updates again.",
+        Failure::Access => {
+            "Use a writable installation folder. Close other Rustman instances and retry."
+        }
+        Failure::Signature => {
+            "Invalid update signature. Keep this version and check GitHub Releases."
+        }
+        Failure::Check => "Could not check for updates. Try again or open GitHub Releases.",
+        Failure::Download => "Download or verification failed. Check for updates to retry.",
+    }
 }
 
 // The status machine admits one network job at a time. A slow request must not
@@ -81,11 +95,7 @@ impl SoftwareUpdate {
         self.enabled
             && matches!(
                 self.status,
-                Status::Idle
-                    | Status::Current
-                    | Status::CheckFailed
-                    | Status::DownloadFailed
-                    | Status::Available(_)
+                Status::Idle | Status::Current | Status::Failed(_) | Status::Available(_)
             )
     }
 }
@@ -131,7 +141,8 @@ impl RustmanAppView {
                 this.software_update.status = match result {
                     Ok(Ok(Some(release))) => Status::Available(release),
                     Ok(Ok(None)) => Status::Current,
-                    _ => Status::CheckFailed,
+                    Ok(Err(error)) => Status::Failed(Failure::classify(&error, Failure::Check)),
+                    Err(_) => Status::Failed(Failure::Check),
                 };
                 if this.software_update.has_offer()
                     && this.active_module != AppModule::Settings
@@ -197,7 +208,10 @@ impl RustmanAppView {
                 this.software_update.status = match result {
                     Ok((release, _)) if cancelled => Status::Available(release),
                     Ok((release, Ok(stage))) => Status::Ready(release, Box::new(stage)),
-                    _ => Status::DownloadFailed,
+                    Ok((_, Err(error))) => {
+                        Status::Failed(Failure::classify(&error, Failure::Download))
+                    }
+                    Err(_) => Status::Failed(Failure::Download),
                 };
                 if !cancelled && !this.shutdown_pending && !this.workspaces.frozen {
                     if this.software_update.has_offer() {
@@ -205,11 +219,8 @@ impl RustmanAppView {
                             tr("Update verified. Open Settings to install and restart."),
                             cx,
                         );
-                    } else {
-                        this.set_local_toast_message(
-                            tr("Download or verification failed. Check for updates to retry."),
-                            cx,
-                        );
+                    } else if let Status::Failed(reason) = this.software_update.status {
+                        this.set_local_toast_message(tr(recovery(reason)), cx);
                     }
                 }
                 cx.notify();
@@ -235,7 +246,7 @@ impl RustmanAppView {
             layout.frame(dialog)
                 .title(title.clone())
                 .child(layout.content().child(Label::new(tr(
-                    "Rustman will save request drafts, close active connections and services, install the verified update and reopen."
+                    "Close other Rustman instances first. Rustman will save drafts, close connections and services, install the verified update and reopen."
                 )).whitespace_normal()))
                 .confirm()
                 .button_props(DialogButtonProps::default().show_cancel(true)
@@ -432,14 +443,9 @@ impl RustmanAppView {
             Status::Current => {
                 section = section.child(Label::new(tr("Rustman is up to date.")).text_sm());
             }
-            Status::CheckFailed | Status::DownloadFailed => {
-                let message = if matches!(state.status, Status::CheckFailed) {
-                    "Could not check for updates. Try again or open GitHub Releases."
-                } else {
-                    "Download or verification failed. Check for updates to retry."
-                };
+            Status::Failed(reason) => {
                 section = section.child(
-                    Label::new(tr(message))
+                    Label::new(tr(recovery(*reason)))
                         .text_sm()
                         .whitespace_normal()
                         .text_color(cx.theme().danger),
@@ -453,10 +459,14 @@ impl RustmanAppView {
                     "Update available"
                 };
                 let mut details = format!("{} · Rustman {}", tr(label), release.version);
-                if !ready {
-                    if let Some(size) = release.delta_size {
-                        details.push_str(&format!(" · {} {}", tr("Delta"), bytes(size)));
-                    }
+                let selected = match &state.status {
+                    Status::Ready(_, stage) => Some(stage.delta),
+                    _ => None,
+                };
+                if let Some(size) = release.delta_size.filter(|_| selected != Some(false)) {
+                    details.push_str(&format!(" · {} {}", tr("Delta"), bytes(size)));
+                }
+                if selected != Some(true) {
                     details.push_str(&format!(
                         " · {} {}",
                         tr("Full package"),

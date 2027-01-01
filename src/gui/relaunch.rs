@@ -3,6 +3,15 @@ use gpui_kit::{App, Global};
 use std::path::{Path, PathBuf};
 
 struct WorkspaceRelaunch(Option<PathBuf>);
+
+pub(crate) fn background_development() -> bool {
+    cfg!(all(
+        debug_assertions,
+        target_os = "macos",
+        not(feature = "acceptance")
+    )) && std::env::var("RUSTMAN_DEV_NATIVE").as_deref() == Ok("1")
+        && std::env::var("RUSTMAN_DEV_BACKGROUND").as_deref() == Ok("1")
+}
 impl Global for WorkspaceRelaunch {}
 
 /// A development bundle must never silently open the ordinary user's store.
@@ -31,6 +40,16 @@ pub(crate) fn validate_development_launch() -> Result<(), String> {
         return Err(failure());
     }
     let workspace = workspace.canonicalize().map_err(|_| failure())?;
+    if std::env::var("RUSTMAN_DEV_BACKGROUND").as_deref() == Ok("1")
+        && (!background_development()
+            || !matches!(
+                std::env::var("RUSTMAN_BACKGROUND_CYCLE").as_deref(),
+                Ok("1" | "2" | "3" | "4")
+            )
+            || workspace != bundle.parent().ok_or_else(failure)?.join("workspace"))
+    {
+        return Err(failure());
+    }
     let marker =
         std::fs::symlink_metadata(workspace.join(".rustman-dev-native")).map_err(|_| failure())?;
     let logs = std::env::var_os("RUSTMAN_LOG_DIR")
@@ -53,6 +72,11 @@ pub(crate) fn validate_development_launch() -> Result<(), String> {
 }
 
 pub(crate) fn configure(cx: &mut App) -> bool {
+    // A normal LaunchServices restart can bring a background exercise to the front.
+    if background_development() {
+        cx.set_global(WorkspaceRelaunch(None));
+        return false;
+    }
     let executable = std::env::current_exe()
         .ok()
         .and_then(|path| path.canonicalize().ok());

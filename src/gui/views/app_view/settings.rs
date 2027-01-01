@@ -7,7 +7,7 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{label::Label, text::TextView};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SettingsToggleAction {
+pub(super) enum SettingsToggleAction {
     ExpandNavigation,
     SidebarOnLeft,
 }
@@ -374,6 +374,19 @@ impl RustmanAppView {
                 .text_color(cx.theme().muted_foreground).whitespace_normal())
     }
 
+    pub(super) fn apply_navigation_setting(
+        &mut self,
+        action: SettingsToggleAction,
+        checked: bool,
+        cx: &mut Context<Self>,
+    ) {
+        (self.settings.expand_navigation, self.settings.sidebar_on_left) = updated_navigation_settings(
+            action, checked, self.settings.expand_navigation, self.settings.sidebar_on_left,
+        );
+        self.schedule_gui_session_save(cx);
+        cx.notify();
+    }
+
     fn render_toggle_row(
         &self,
         cx: &Context<Self>,
@@ -386,18 +399,7 @@ impl RustmanAppView {
             .checked(on)
             .tooltip(tr("This setting is saved locally"))
             .on_click(move |checked, _, cx| {
-                view.update(cx, |this, cx| {
-                    let (expand_navigation, sidebar_on_left) = updated_navigation_settings(
-                        action,
-                        *checked,
-                        this.settings.expand_navigation,
-                        this.settings.sidebar_on_left,
-                    );
-                    this.settings.expand_navigation = expand_navigation;
-                    this.settings.sidebar_on_left = sidebar_on_left;
-                    this.schedule_gui_session_save(cx);
-                    cx.notify();
-                });
+                view.update(cx, |this, cx| this.apply_navigation_setting(action, *checked, cx));
             });
         DescriptionList::new()
             .columns(1)

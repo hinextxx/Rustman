@@ -186,7 +186,7 @@ fn answer_challenge(temp: &Path, name: &str, answer: Uuid) -> Result<()> {
     Ok(())
 }
 
-fn start(mut cmd: Command, temp: &Path, challenge: &str) -> Result<(Child, Uuid)> {
+pub(super) fn start(mut cmd: Command, temp: &Path, challenge: &str) -> Result<(Child, Uuid)> {
     let nonce = Uuid::new_v4();
     let answer = Uuid::new_v4();
     File::create_new(temp.join(challenge))?.write_all(nonce.as_bytes())?;
@@ -202,7 +202,7 @@ fn start(mut cmd: Command, temp: &Path, challenge: &str) -> Result<(Child, Uuid)
     Ok((child, answer))
 }
 
-fn stop_child(child: &mut Child) -> Result<()> {
+pub(super) fn stop_child(child: &mut Child) -> Result<()> {
     if child.try_wait()?.is_none() {
         child.kill()?;
     }
@@ -210,7 +210,12 @@ fn stop_child(child: &mut Child) -> Result<()> {
     Ok(())
 }
 
-fn acknowledged(child: &mut Child, path: &Path, answer: Uuid, timeout: Duration) -> Result<bool> {
+pub(super) fn acknowledged(
+    child: &mut Child,
+    path: &Path,
+    answer: Uuid,
+    timeout: Duration,
+) -> Result<bool> {
     let start = Instant::now();
     loop {
         if fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.len() == 16)
@@ -226,7 +231,7 @@ fn acknowledged(child: &mut Child, path: &Path, answer: Uuid, timeout: Duration)
 }
 
 pub(crate) fn install_and_relaunch(staged: Staged) -> Result<()> {
-    let Staged { root, temp } = staged;
+    let Staged { root, temp, .. } = staged;
     ensure!(
         installed_root().as_ref() == Some(&root) && RUNNING.get().is_some(),
         "Not a running installation"

@@ -103,7 +103,8 @@ jobs:
             libx11-xcb-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev \
             libxcb-xfixes0-dev libxcb-xkb-dev libxkbcommon-x11-dev \
             libxkbcommon-dev libxi-dev libxrandr-dev libxext-dev libudev-dev \
-            libvulkan-dev libasound2-dev libclang-dev libpipewire-0.3-dev
+            libvulkan-dev libasound2-dev libclang-dev libpipewire-0.3-dev \
+            xvfb xauth x11-utils mesa-vulkan-drivers fonts-dejavu-core
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -115,6 +116,18 @@ jobs:
         env:
           RUSTMAN_ACCEPTANCE_ROOT: ${{ github.workspace }}/acceptance
         run: cargo run --locked --release --example update_install -- "${{ github.workspace }}/acceptance"
+      - name: Verify the reconstructed Linux desktop and first launch under Xvfb
+        if: runner.os == 'Linux'
+        env:
+          RUSTMAN_ACCEPTANCE_ROOT: ${{ github.workspace }}/acceptance
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' \
+            cargo run --locked --release --example update_install -- "$RUSTMAN_ACCEPTANCE_ROOT" --hosted
+      - name: Verify the reconstructed Windows desktop and native rollback
+        if: runner.os == 'Windows'
+        env:
+          RUSTMAN_ACCEPTANCE_ROOT: ${{ github.workspace }}/acceptance
+        run: cargo run --locked --release --example update_install -- "$env:RUSTMAN_ACCEPTANCE_ROOT" --hosted
       - name: Keep portable app and checksum
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
@@ -191,6 +204,10 @@ jobs:
             acceptance/download "${{ matrix.arch }}"
           cd acceptance/download
           shasum -a 256 -c *.dmg.sha256
+      - name: Verify the reconstructed macOS desktop and native rollback
+        run: |
+          source scripts/rustman/paths.sh
+          cargo run --locked --release --example update_install -- "$RUSTMAN_ACCEPTANCE_ROOT" --hosted
       - name: Keep macOS installer and checksum
         uses: actions/upload-artifact@v7
         with:

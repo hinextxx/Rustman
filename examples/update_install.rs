@@ -1,5 +1,5 @@
-//! Process-level installation exercise. Only copies of this example, inside a
-//! fresh isolated acceptance directory, participate. No real desktop is started.
+//! Process-level installation exercise. Local runs use only copies of this
+//! example. Hosted packaging jobs can also launch their verified desktop.
 use anyhow::{bail, ensure, Context, Result};
 use std::{
     env, fs,
@@ -11,8 +11,12 @@ use std::{
 use tempfile::TempDir;
 use uuid::Uuid;
 
+#[path = "update_install/hosted.rs"]
+mod hosted;
 #[path = "../src/updater/install.rs"]
 mod install;
+#[path = "update_install/workspace.rs"]
+mod workspace;
 
 const APP: &str = if cfg!(target_os = "macos") {
     "Rustman.app"
@@ -33,13 +37,7 @@ struct Staged {
 }
 
 fn executable(app: &Path) -> PathBuf {
-    app.join(if cfg!(target_os = "macos") {
-        "Contents/MacOS/InstallExercise"
-    } else if cfg!(windows) {
-        "install-exercise.exe"
-    } else {
-        "install-exercise"
-    })
+    hosted::executable(app)
 }
 
 fn acceptance() -> Result<PathBuf> {
@@ -92,8 +90,13 @@ fn validate_installed(root: &Path) -> Result<()> {
 }
 
 fn verify_staged(root: &Path, temp: &Path) -> Result<()> {
-    ensure!(root == fixture()?.join(APP));
-    verify_tree(&temp.join("new").join(APP), "new")
+    let sandbox = fixture()?;
+    ensure!(root == sandbox.join(APP));
+    let candidate = temp.join("new").join(APP);
+    if sandbox.join("candidate.sha256").is_file() {
+        return hosted::verify(&sandbox, &candidate);
+    }
+    verify_tree(&candidate, "new")
 }
 
 fn make_app(path: &Path, marker: &str) -> Result<()> {
@@ -125,7 +128,12 @@ fn run_child() -> Result<()> {
                 fs::set_permissions(stage.path(), fs::Permissions::from_mode(0o700))?;
             }
             let new = stage.path().join("new").join(APP);
-            make_app(&new, &format!("{}-new", env::var(COOKIE)?))?;
+            if sandbox.join("candidate.sha256").is_file() {
+                hosted::verify(&sandbox, &sandbox.join("candidate").join(APP))?;
+                fs::rename(sandbox.join("candidate"), stage.path().join("new"))?;
+            } else {
+                make_app(&new, &format!("{}-new", env::var(COOKIE)?))?;
+            }
             if sandbox.join("tamper").is_file() {
                 fs::write(new.join("unmanaged"), "extra")?;
             }
@@ -142,7 +150,7 @@ fn run_child() -> Result<()> {
                 root: app,
                 temp: stage,
             });
-            if sandbox.join("tamper").is_file() {
+            if sandbox.join("tamper").is_file() || sandbox.join("locked").is_file() {
                 ensure!(result.is_err());
             } else {
                 result?;
@@ -151,6 +159,10 @@ fn run_child() -> Result<()> {
         Some("--rustman-update-first-launch") => {
             ensure!(install::awaiting_confirmation());
             verify_tree(&app, "new")?;
+            // Application rollback must leave previously acknowledged data and
+            // new user-owned files outside the installation intact.
+            ensure!(fs::read(sandbox.join("workspace"))? == b"independent");
+            fs::write(sandbox.join("saved-before-confirmation"), b"draft\0\xFF")?;
             if sandbox.join("crash").is_file() {
                 bail!("Intentional first-launch failure");
             }
@@ -161,6 +173,9 @@ fn run_child() -> Result<()> {
         }
         None => {
             validate_installed(&app)?;
+            if sandbox.join("crash").is_file() {
+                ensure!(fs::read(sandbox.join("saved-before-confirmation"))? == b"draft\0\xFF");
+            }
             fs::write(sandbox.join("launched"), "old")?;
         }
         _ => bail!("Unexpected fixture command"),
@@ -175,12 +190,31 @@ fn exercise(parent: &Path, case: &str) -> Result<()> {
     let dir = sandbox.path();
     let app = dir.join(APP);
     let id = Uuid::new_v4().to_string();
+    let saved = if case == "crash" {
+        env::var_os("RUSTMAN_INSTALL_EXERCISE_STORAGE")
+            .map(|worker| {
+                let worker = PathBuf::from(worker);
+                workspace::Workspace::create(&worker, &worker, dir).map(|store| (worker, store))
+            })
+            .transpose()?
+    } else {
+        None
+    };
     fs::write(dir.join("cookie"), &id)?;
     fs::write(dir.join("workspace"), "independent")?;
     fs::write(dir.join(case), case)?;
     make_app(&app, &format!("{id}-old"))?;
     let gate = fs::File::open(app.join(MARKER))?;
     gate.try_lock_shared()?;
+    let conflict = if case == "locked" {
+        // A shared gate admits startup but prevents the second updater from
+        // obtaining its exclusive transaction lock during handoff.
+        let lock = fs::File::create_new(dir.join(".rustman-update.lock"))?;
+        lock.try_lock_shared()?;
+        Some(lock)
+    } else {
+        None
+    };
     let result = Command::new(executable(&app))
         .arg("install")
         .env(FIXTURE, dir)
@@ -202,9 +236,11 @@ fn exercise(parent: &Path, case: &str) -> Result<()> {
         fs::write(stage.join("new").join(APP).join("unmanaged"), b"late")?;
     }
     drop(gate);
+    drop(conflict);
     let expected = if case == "success" { "new" } else { "old" };
     let start = Instant::now();
-    while case != "tamper"
+    let rejected = matches!(case, "tamper" | "locked");
+    while !rejected
         && !(fs::read_to_string(dir.join("launched")).is_ok_and(|v| v == expected)
             && (case != "success" || !stage.exists()))
     {
@@ -216,12 +252,21 @@ fn exercise(parent: &Path, case: &str) -> Result<()> {
     }
     ensure!(fs::read_to_string(app.join(MARKER))? == format!("{id}-{expected}"));
     ensure!(fs::read(dir.join("workspace"))? == b"independent");
-    if case == "tamper" {
-        ensure!(!stage.exists());
+    if rejected {
+        ensure!(!stage.exists() && !dir.join("launched").exists());
+    }
+    if matches!(case, "crash" | "success") {
+        ensure!(fs::read(dir.join("saved-before-confirmation"))? == b"draft\0\xFF");
+    } else {
+        ensure!(!dir.join("saved-before-confirmation").exists());
     }
     if case == "late-tamper" {
         ensure!(fs::read(stage.join("new").join(APP).join("unmanaged"))? == b"late");
         ensure!(!stage.join("old").exists());
+    }
+    if let Some((worker, store)) = saved {
+        store.verify(&worker, dir)?;
+        println!("Saved request and unsaved draft survived rollback");
     }
     println!("Installation exercise {case} passed");
     Ok(())
@@ -238,7 +283,10 @@ fn main() -> Result<()> {
     )
     .canonicalize()?;
     ensure!(parent == acceptance()?);
-    for case in ["success", "crash", "tamper", "late-tamper"] {
+    if env::args().nth(2).as_deref() == Some("--hosted") {
+        return hosted::exercise(&parent);
+    }
+    for case in ["success", "crash", "tamper", "late-tamper", "locked"] {
         exercise(&parent, case)?;
     }
     Ok(())

@@ -221,8 +221,9 @@ def verify_feed(feed, public_key):
                 "-inkey", der, "-keyform", "DER", "-sigfile", sig)
 
 
-def sign_feed(feed, public_key):
-    secret = os.environ.get("RUSTMAN_UPDATE_PRIVATE_KEY", "")
+def sign_feed(feed, public_key, *, temporary_key=None):
+    secret = (temporary_key if temporary_key is not None
+              else os.environ.get("RUSTMAN_UPDATE_PRIVATE_KEY", ""))
     if not secret.startswith("-----BEGIN PRIVATE KEY-----"):
         raise ValueError("RUSTMAN_UPDATE_PRIVATE_KEY is missing or not an Ed25519 PKCS#8 key")
     # Supply the key over stdin only. Never put it in arguments or an artifact.

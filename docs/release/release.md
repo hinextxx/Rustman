@@ -1,10 +1,11 @@
 Read the guide in [English](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md) · [简体中文](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.zh-CN.md) · [Deutsch](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.de.md)
 
-Rustman v0.1.2 introduces signed in-app updates. Install this version manually once if you are running v0.1.1 or earlier. Future releases can use smaller binary deltas for the desktop and its helpers.
+Rustman v0.1.3 improves update recovery. If you have v0.1.2, open **Settings → General → Software updates**, review the notes and choose **Download update**. For v0.1.1 and earlier, use a manual package below.
 
-- Open **Settings → General → Software updates** to check for a stable release or disable startup checks for this workspace.
-- Review the release notes and approve the download. If a matching delta fails, Rustman retries with the complete signed update.
-- Select **Install and restart** when ready. Rustman saves drafts and closes its services before installing. The previous application is kept until the new one confirms startup.
+- The updater tries a smaller verified delta when one matches your installation. If the delta is damaged, it can fetch the complete update. Out of space or missing write access? Rustman now stops before trying a larger download.
+- Recovery messages in English, Simplified Chinese and German explain how to handle connection, storage, permission and signature failures.
+- The verified update now shows the package type and size actually selected, including a full package downloaded after a failed delta.
+- Close other Rustman instances, then choose **Install and restart**. Rustman saves drafts, closes connections and keeps the old installation until the new one confirms startup.
 
 Use one of the four packages below for manual installation. The additional full and delta archives, JSON feeds and signatures are for the updater. [Update and recovery guide](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/docs/release/software-updates.md)
 
@@ -16,12 +17,12 @@ Download one package and compare its SHA-256 with the matching line in **SHA256S
 
 | Platform | File | Installation |
 | --- | --- | --- |
-| macOS · Apple silicon | `Rustman-0.1.2-macos-arm64.dmg` | Open the DMG. Drag Rustman onto Applications and eject the disk. |
-| macOS · Intel | `Rustman-0.1.2-macos-x86_64.dmg` | Use the Intel image and follow the same steps. |
-| Windows · x64 | `Rustman-0.1.2-windows-x86_64.zip` | Extract the folder and run `rustman.exe`. |
-| Linux · x86-64 | `Rustman-0.1.2-linux-x86_64.tar.gz` | Extract the folder and run `./rustman` in an X11 session. Built on Ubuntu 24.04. |
+| macOS · Apple silicon | `Rustman-0.1.3-macos-arm64.dmg` | Open the DMG. Drag Rustman onto Applications and eject the disk. |
+| macOS · Intel | `Rustman-0.1.3-macos-x86_64.dmg` | Use the Intel image and follow the same steps. |
+| Windows · x64 | `Rustman-0.1.3-windows-x86_64.zip` | Extract the folder and run `rustman.exe`. |
+| Linux · x86-64 | `Rustman-0.1.3-linux-x86_64.tar.gz` | Extract the folder and run `./rustman` in an X11 session. Built on Ubuntu 24.04. |
 
-The macOS app is version 0.1.2, build 4. Both Mac builds use ad hoc signing and have no Apple Developer ID signature or notarization. Windows and Linux builds are unsigned. Your OS may block the app. Keep all helper executables together. [Verification commands](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md#quick-start)
+The macOS app is version 0.1.3, build 5. Both Mac builds use ad hoc signing and have no Apple Developer ID signature or notarization. Windows and Linux builds are unsigned. Your OS may block the app. Keep all helper executables together. [Verification commands](https://github.com/hinextxx/Rustman/blob/RELEASE_TAG/README.md#quick-start)
 
 ## First request
 

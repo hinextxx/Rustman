@@ -87,7 +87,7 @@ The macOS app uses ad hoc signing and has no Apple notarization. The Windows and
 
 ### Software updates
 
-Install **v0.1.2** manually if you have v0.1.1 or earlier. Use the installer or portable archive listed above. The `.full.tar.gz` and `.delta.tar.gz` files are for the updater.
+From **v0.1.2** onward you can update in the app. If you have v0.1.1 or earlier, install the latest stable version once using the installer or portable archive listed above. The `.full.tar.gz` and `.delta.tar.gz` files are for the updater.
 
 Open **Settings → General → Software updates** to check for a stable release or turn off startup checks for this workspace. Review the notes, choose **Download update**, then **Install and restart**. Rustman verifies the signed release metadata, tries a smaller matching delta when available and falls back to a full update if necessary. Keep the original `Rustman.app` or `Rustman` folder name and store personal files outside it. [Update and recovery guide](docs/release/software-updates.md)
 

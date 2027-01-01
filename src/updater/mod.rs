@@ -3,6 +3,7 @@ mod feed;
 mod install;
 mod layout;
 mod package;
+mod staging;
 mod transfer;
 
 use anyhow::{ensure, Context, Result};
@@ -14,6 +15,42 @@ use layout::{executable, installed_root, platform, validate_installed};
 pub(crate) use transfer::{Progress, Staged};
 
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Clone, Copy)]
+pub(crate) enum Failure {
+    Network,
+    Storage,
+    Access,
+    Signature,
+    Check,
+    Download,
+}
+
+impl Failure {
+    pub(crate) fn classify(error: &anyhow::Error, fallback: Self) -> Self {
+        use std::io::{Error, ErrorKind::*};
+        for cause in error.chain() {
+            if cause.is::<ed25519_dalek::SignatureError>() {
+                return Self::Signature;
+            }
+            if let Some(client) = cause.downcast_ref::<reqwest::Error>() {
+                if client.is_timeout() || client.is_connect() || client.is_body() {
+                    return Self::Network;
+                }
+            }
+            if let Some(io) = cause.downcast_ref::<Error>() {
+                match io.kind() {
+                    StorageFull | QuotaExceeded | FileTooLarge | WriteZero => return Self::Storage,
+                    PermissionDenied | ReadOnlyFilesystem => return Self::Access,
+                    TimedOut | ConnectionRefused | ConnectionReset | ConnectionAborted
+                    | NetworkUnreachable | HostUnreachable => return Self::Network,
+                    _ => {}
+                }
+            }
+        }
+        fallback
+    }
+}
 
 pub(crate) fn startup() -> Result<bool> {
     if layout::development_build() {

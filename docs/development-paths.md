@@ -38,6 +38,23 @@ bash scripts/rustman/prepare-dev-native.sh --open
 The launcher marks the isolated workspace and checks the executable identity.
 The standalone Runner uses explicit storage and input paths.
 
+On macOS, run `bash scripts/rustman/verify-background-native.sh` to exercise
+a hidden development window without focusing it. This creates a new disposable
+workspace, verifies the shared executable on every launch and uses only the
+app's own window handle. Three launches receive finite loopback WebSocket
+and TCP streams while editing a draft and changing views. The exercise checks
+the frame sequence and owning request. A fourth launch checks the saved state.
+The reported edit times include layout, with no physical input or display
+latency. This exercise does not operate other applications or the clipboard.
+
+To measure longer sessions, source `scripts/rustman/paths.sh` in Bash, then run
+`python3 scripts/rustman/verify-sustained.py` with the cached Redis and NATS
+peers from the existing qualification scripts. The default runs three ten-minute
+cycles with idle intervals, peer restarts and draft readback. Use `--quick`
+for a smoke check or `--stress` for a one-minute run at a shorter interval.
+The report measures the headless adapter process and storage operations.
+WebSocket and MQTT use local simulators. These runs do not qualify devices.
+
 ## Verify a checkout
 
 Fetch the locked dependencies and the published sources used for dependency

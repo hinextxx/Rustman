@@ -19,6 +19,8 @@ import os
 from pathlib import Path
 import plistlib
 import random
+import resource
+import signal
 import shutil
 import subprocess
 import sys
@@ -105,6 +107,17 @@ for platform in package.PLATFORMS:
             raise ValueError("Unexpected delta availability")
         previous = {"tag_name": "v" + version, "draft": False, "prerelease": False,
                     "assets": [{"name": p.name} for p in destination.iterdir()]}
+        if tree == "old":
+            # Once an update-capable release exists, a missing asset must not
+            # silently disable candidate qualification on the next release.
+            for missing in previous["assets"]:
+                partial = dict(previous, assets=[a for a in previous["assets"] if a != missing])
+                try:
+                    with patch.object(release, "download", side_effect=AssertionError):
+                        release.restore_baseline(partial, platform, "0.1.3", case)
+                except ValueError:
+                    continue
+                raise ValueError("Incomplete signed baseline was accepted")
     full = output / packaged.name
     delta = output / package.archive_name(platform, "0.1.3", "0.1.2")
     with tarfile.open(delta) as archive:
@@ -112,6 +125,24 @@ for platform in package.PLATFORMS:
         if {f["kind"] for f in index["files"]} != {"full", "copy", "patch"}:
             raise ValueError("Expected all three reconstruction strategies")
     print(platform, "full", full.stat().st_size, "delta", delta.stat().st_size)
+
+# Confine a real short write to this child. Choose a limit above every feed
+# and below every delta so no extra disk image or consumed free space is needed.
+cap = max(f.stat().st_size for f in base.glob("*/releases/*.update.json")) + 32
+if cap >= min(f.stat().st_size for f in base.glob("*/releases/*.delta.tar.gz")):
+    raise ValueError("The fixtures do not separate feed and delta sizes")
+
+def limit_output():
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (cap, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
+
+limited = subprocess.run([tool.with_name("update_verify"), base, "--limited"],
+                         capture_output=True, text=True, preexec_fn=limit_output)
+print(limited.stdout, end="")
+if limited.returncode:
+    raise RuntimeError(limited.stderr or f"Short write probe exited {limited.returncode}")
 PY
 cargo run --locked --example update_verify -- "$scratch"
-cargo run --locked --example update_install -- "$RUSTMAN_ACCEPTANCE_ROOT"
+cargo build --locked --manifest-path rustman-storage/Cargo.toml --bin rustman-storaged
+RUSTMAN_INSTALL_EXERCISE_STORAGE="$CARGO_TARGET_DIR/debug/rustman-storaged" \
+    cargo run --locked --example update_install -- "$RUSTMAN_ACCEPTANCE_ROOT"

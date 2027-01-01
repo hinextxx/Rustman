@@ -1,5 +1,6 @@
 """Prepare verified update archives in CI, then sign their feeds in a separate step."""
 import argparse
+import base64
 import json
 import os
 from pathlib import Path
@@ -12,10 +13,11 @@ from package_evidence import ROOT, inventory, sha256
 from update_packages import (APP_ID, MAX_ARCHIVE, MAX_FILE, MAX_FILES, MAX_METADATA,
                              MAX_TREE, PLATFORMS, archive_name, check_identity, check_marker,
                              checked_path, describe, feed_name, file_mode, make_delta,
-                             make_feed, sign_feed, verify_feed)
+                             make_feed, openssl, sign_feed, verify_feed, version_tuple)
 
 
 PUBLIC_KEY = ROOT / "scripts/rustman/update-public-key.txt"
+BASELINE = "0.1.2"
 
 
 def entry(entries, name, limit):
@@ -108,39 +110,66 @@ def restore_baseline(release, platform, version, scratch):
     check_identity(platform, version, previous)
     if tag != "v" + previous or release["draft"] or release["prerelease"]:
         raise ValueError("Expected an earlier stable release")
-    if name not in assets:
+    if name not in assets and version_tuple(previous) < (0, 1, 2):
         print(f"{platform}: no published update feed yet, producing a complete update")
         return None
     full = archive_name(platform, previous)
-    if full not in assets:
-        print(f"{platform}: no baseline archive, producing a complete update")
-        return None
-    feed = download(assets, name, scratch, 65536)
-    download(assets, name + ".sig", scratch, 128)
+    if not {name, name + ".sig", full} <= assets.keys():
+        raise ValueError("Previous updater-enabled stable release is missing signed assets")
+    def fetch(filename, limit):
+        return download(assets, filename, scratch, limit)
+
+    rebuild_baseline(platform, previous, scratch / "base", fetch)
+    return previous
+
+
+def rebuild_baseline(platform, previous, output, fetch):
+    name = feed_name(platform)
+    full = archive_name(platform, previous)
+    feed = fetch(name, 65536)
+    fetch(name + ".sig", 128)
     verify_feed(feed, PUBLIC_KEY)
     data = json.loads(feed.read_bytes())
     if (data["schema"] != 1 or data["app"] != APP_ID or data["platform"] != platform
             or data["version"] != previous or data["full"]["name"] != full):
         raise ValueError("Previous release metadata does not match its tag or platform")
-    archive = download(assets, full, scratch, MAX_ARCHIVE)
+    archive = fetch(full, MAX_ARCHIVE)
     if describe(archive) != data["full"]:
         raise ValueError("Previous archive does not match its signed feed")
-    rebuild(archive, scratch / "base", platform, previous)
-    return previous
+    rebuild(archive, output, platform, previous)
+
+
+def verify_candidate(scratch, feed, verifier, platform, previous, version):
+    # The complete old installation was already authenticated with the production
+    # public key. Give only the unpublished candidate feed a throwaway signature.
+    # Keep the private material and the test signature out of the release folder.
+    key = openssl("genpkey", "-algorithm", "Ed25519")
+    public = openssl("pkey", "-pubout", "-outform", "DER", data=key)
+    (scratch / "public").write_bytes(base64.b64encode(public[-32:]))
+    copy = scratch / "candidate.json"
+    shutil.copyfile(feed, copy)
+    sign_feed(copy, scratch / "public", temporary_key=key.decode("ascii"))
+    app_name = "Rustman.app" if platform.startswith("macos-") else "Rustman"
+    (scratch / "base").rename(scratch / app_name)
+    env = os.environ.copy()
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", "RUSTMAN_UPDATE_PRIVATE_KEY"):
+        env.pop(name, None)
+    subprocess.run([verifier, "--candidate", scratch, feed.parent, platform, previous, version],
+                   check=True, env=env)
 
 
 def prepare_platform(platform, version, notes, release, patch_tool, packages, evidence, output):
     full = archive_name(platform, version)
     archive = packages / platform / full
     proof = load_evidence(evidence / platform / "package-provenance.json")
-    with tempfile.TemporaryDirectory() as temporary:
+    with tempfile.TemporaryDirectory(prefix="update-check.") as temporary:
         scratch = Path(temporary)
         root = scratch / "current"
         rebuild(archive, root, platform, version)
         if inventory(root) != proof:
             raise ValueError("Update differs from the verified desktop package")
         shutil.copyfile(archive, output / full)
-        previous = restore_baseline(release, platform, version, scratch)
+        baseline = previous = restore_baseline(release, platform, version, scratch)
         if previous:
             base = scratch / "base"
             delta = make_delta(base, root, scratch, platform, previous, version, patch_tool)
@@ -155,7 +184,32 @@ def prepare_platform(platform, version, notes, release, patch_tool, packages, ev
             else:
                 print(f"{platform}: complete update is smaller, omitting this delta")
                 previous = None
-        make_feed(output, platform, version, notes, previous)
+        feed = make_feed(output, platform, version, notes, previous)
+        if baseline:
+            verify_candidate(scratch, feed, patch_tool.with_name("update_verify"),
+                             platform, baseline, version)
+        complete = archive.stat().st_size
+        offered = delta.stat().st_size if previous else complete
+        saved = complete - offered
+        print(f"{platform}: full {complete}, selected {offered}, saved {saved} bytes "
+              f"({100 * saved / complete:.2f}%)")
+        return (platform, baseline, complete, offered if previous else None)
+
+
+def size_report(results):
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary:
+        return
+    with open(summary, "a", encoding="utf-8") as out:
+        print("## Verified desktop updates\n", file=out)
+        print("| Platform | Baseline | Full bytes | Offered delta bytes | Saved bytes | Reduction |",
+              file=out)
+        print("| --- | --- | ---: | ---: | ---: | ---: |", file=out)
+        for platform, previous, complete, delta in results:
+            saved = complete - (delta or complete)
+            print(f"| {platform} | {previous or 'Initial'} | {complete:,} | "
+                  f"{format(delta, ',') if delta else 'Full only'} | {saved:,} | "
+                  f"{100 * saved / complete:.2f}% |", file=out)
 
 
 def main():
@@ -172,10 +226,13 @@ def main():
     if not args.patch_tool or not args.version:
         parser.error("Prepare requires --patch-tool and --version")
     release = json.loads(Path("previous-release.json").read_bytes())
+    if release["tag_name"] != "v" + BASELINE:
+        raise ValueError("Latest release differs from the signed baseline checked by native jobs")
     notes = Path("notes.md").read_text(encoding="utf-8")
-    for platform in PLATFORMS:
-        prepare_platform(platform, args.version, notes, release, args.patch_tool,
-                         Path("packages"), Path("evidence"), output)
+    results = [prepare_platform(platform, args.version, notes, release, args.patch_tool,
+                                Path("packages"), Path("evidence"), output)
+               for platform in PLATFORMS]
+    size_report(results)
 
 
 if __name__ == "__main__":

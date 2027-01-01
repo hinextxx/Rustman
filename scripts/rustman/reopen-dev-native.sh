@@ -9,6 +9,7 @@ python3 "$root/scripts/rustman/check-dev-native-stopped.py" "$RUSTMAN_ACCEPTANCE
 python3 - "$RUSTMAN_ACCEPTANCE_ROOT" "$CARGO_TARGET_DIR/debug/rustman" <<'PY'
 import hashlib
 import json
+import os
 from pathlib import Path
 import plistlib
 import subprocess
@@ -31,7 +32,18 @@ values = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())["LSEnviro
 workspace = Path(values["RUSTMAN_GUI_STORAGE_DIR"]).resolve()
 if root.resolve() not in workspace.parents or not (workspace / ".rustman-dev-native").is_file():
     raise SystemExit("Development workspace isolation is missing")
-command = ["open", "-n", str(bundle)]
+background = values.get("RUSTMAN_DEV_BACKGROUND") == "1"
+if background != identity.get("background", False) or str(bundle) != values.get("RUSTMAN_DEV_NATIVE_BUNDLE"):
+    raise SystemExit("Unexpected development bundle identity")
+cycle = os.environ.get("RUSTMAN_BACKGROUND_CYCLE")
+if background or cycle is not None:
+    if not background or cycle not in ("1", "2", "3", "4") or not (workspace / ".background-exercise").is_file():
+        raise SystemExit("Background exercise requires its own disposable workspace")
+    values["RUSTMAN_BACKGROUND_CYCLE"] = cycle
+    if cycle != "4":
+        for key in ("RUSTMAN_BACKGROUND_PORT", "RUSTMAN_BACKGROUND_WS_PORT"):
+            values[key] = os.environ[key]
+command = ["open", "-n", *(["-g"] if background else []), str(bundle)]
 for key, value in values.items():
     command.extend(["--env", f"{key}={value}"])
 subprocess.run(command, check=True)

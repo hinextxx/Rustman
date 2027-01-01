@@ -8,6 +8,8 @@ mod response_variables;
 mod payload_examples;
 mod http_defaults;
 mod input_diagnostics;
+#[cfg(all(debug_assertions, target_os = "macos", not(feature = "acceptance")))]
+mod background_exercise;
 mod stream_tools;
 mod point_cell;
 mod definition_paste;
@@ -1233,6 +1235,8 @@ impl RustmanAppView {
         }
 
         input_diagnostics::install(_window, cx);
+        #[cfg(all(debug_assertions, target_os = "macos", not(feature = "acceptance")))]
+        background_exercise::install(_window, cx);
         view
     }
 

@@ -56,6 +56,7 @@ launcher = macos / "RustmanDevelopment"
 if launcher.exists() or launcher.is_symlink():
     launcher.unlink()
 launcher.symlink_to(desktop)
+background = os.environ.get("RUSTMAN_DEV_BACKGROUND") == "1"
 with (contents / "Info.plist").open("wb") as stream:
     plistlib.dump({
         "CFBundleExecutable": "RustmanDevelopment",
@@ -66,8 +67,10 @@ with (contents / "Info.plist").open("wb") as stream:
         "CFBundleVersion": "1",
         "NSHighResolutionCapable": True,
         "NSPrincipalClass": "NSApplication",
+        "LSUIElement": background,
         "LSEnvironment": {
             "RUSTMAN_DEV_NATIVE": "1",
+            "RUSTMAN_DEV_BACKGROUND": "1" if background else "0",
             "RUSTMAN_DEV_NATIVE_BUNDLE": str(app),
             "RUSTMAN_DEV_MINIMUM_WINDOW": "1" if os.environ.get("RUSTMAN_DEV_MINIMUM_WINDOW") == "1" else "0",
             "RUSTMAN_DEV_WINDOW_SIZE": os.environ.get("RUSTMAN_DEV_WINDOW_SIZE", ""),
@@ -88,6 +91,7 @@ with desktop.open("rb") as stream:
     "workspace": str(workspace),
     "profile": "dev",
     "features": "default",
+    "background": background,
     "minimum_window": window_size == "1120x720",
     "window_size": window_size,
 }, indent=2) + "\n")

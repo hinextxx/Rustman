@@ -7398,7 +7398,7 @@ dependencies = [
 
 [[package]]
 name = "rustman"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "anyhow",
  "apollo-parser",
@@ -7434,6 +7434,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
+ "tokio-tungstenite 0.30.0",
  "tokio-util",
  "uuid",
  "walkdir",
