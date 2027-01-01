@@ -48,6 +48,11 @@ impl WritePanel {
         if self.reviewing {
             self.reviewing = false;
             self.generation = uuid::Uuid::new_v4();
+            if let Some(stop) = self.stop.take() {
+                stop.cancel();
+            }
+            self.status = tr("SET review cancelled. Nothing sent.").into();
+            return;
         }
         if let Some(stop) = &self.stop {
             stop.cancel();

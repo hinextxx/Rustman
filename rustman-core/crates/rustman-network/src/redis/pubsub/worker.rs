@@ -1,13 +1,8 @@
-use super::Removal;
-use redis::{
-    aio::MultiplexedConnection, AsyncConnectionConfig, ProtocolVersion, PushInfo, PushKind, Value,
-};
+use super::{connection, Removal};
+use redis::{aio::MultiplexedConnection, ProtocolVersion, PushInfo, PushKind, Value};
 use rustman_protocol_api::redis::{pubsub::*, *};
 use std::time::Duration;
-use tokio::{
-    net::TcpStream,
-    sync::{mpsc, oneshot, watch},
-};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 pub(super) struct Work<'a> {
@@ -36,54 +31,35 @@ pub(super) async fn run(work: Work<'_>) -> Result<(), RedisError> {
     let (failure, mut failed) = watch::channel(None);
     let send = messages.clone();
     let expected = binding.clone();
-    let options = AsyncConnectionConfig::new()
-        // The owned deadline includes cleanup; do not inherit redis-rs's shorter default.
-        .set_response_timeout(None)
-        .set_pipeline_buffer_size(1)
-        .set_concurrency_limit(1)
-        .set_push_sender(move |push: PushInfo| {
-            let result = convert(id, &expected, push).and_then(|message| {
-                if let Some(message) = message {
-                    send.try_send(message).map_err(|error| match error {
-                        mpsc::error::TrySendError::Full(_) => RedisError::PushOverflow,
-                        mpsc::error::TrySendError::Closed(_) => RedisError::Closed,
-                    })?;
-                }
-                Ok(())
-            });
-            result.map_err(|error| {
-                // redis-rs ignores callback errors; the owner observes and terminates explicitly.
-                failure.send_if_modified(|first| {
-                    if first.is_some() {
-                        false
-                    } else {
-                        *first = Some(error);
-                        true
-                    }
-                });
-                redis::aio::SendError
-            })
+    let authorization = connection::authorization(&config);
+    let push_authorization = authorization.clone();
+    let options = connection::options().set_push_sender(move |push: PushInfo| {
+        if push_authorization.is_cancelled() {
+            return Err(redis::aio::SendError);
+        }
+        let result = convert(id, &expected, push).and_then(|message| {
+            if let Some(message) = message {
+                send.try_send(message).map_err(|error| match error {
+                    mpsc::error::TrySendError::Full(_) => RedisError::PushOverflow,
+                    mpsc::error::TrySendError::Closed(_) => RedisError::Closed,
+                })?;
+            }
+            Ok(())
         });
-    let client =
-        redis::Client::open(config.endpoint.as_str()).map_err(|_| RedisError::Transport)?;
-    let settings = client
-        .get_connection_info()
-        .redis_settings()
-        .clone()
-        .set_protocol(ProtocolVersion::RESP3);
-    let opening = async {
-        let stream = TcpStream::connect(config.address()?)
-            .await
-            .map_err(|_| RedisError::Transport)?;
-        MultiplexedConnection::new_with_config(&settings, stream, options)
-            .await
-            .map_err(|_| RedisError::Transport)
-    };
-    let connection = tokio::select! {
-        biased;
-        _ = stop.cancelled() => Err(RedisError::Cancelled),
-        result = tokio::time::timeout(timeout, opening) => result.map_err(|_| RedisError::Timeout).and_then(|r| r),
-    };
+        result.map_err(|error| {
+            // redis-rs ignores callback errors; the owner observes and terminates explicitly.
+            failure.send_if_modified(|first| {
+                if first.is_some() {
+                    false
+                } else {
+                    *first = Some(error);
+                    true
+                }
+            });
+            redis::aio::SendError
+        })
+    });
+    let connection = connection::open(config, options, ProtocolVersion::RESP3, &stop).await;
     let (mut connection, driver) = match connection {
         Ok(connection) => connection,
         Err(error) => {
@@ -100,6 +76,10 @@ pub(super) async fn run(work: Work<'_>) -> Result<(), RedisError> {
         if let Err(error) = subscribed {
             let _ = ready.send(Err(error.clone()));
             return Err(error);
+        }
+        if authorization.is_cancelled() || stop.is_cancelled() {
+            let _ = ready.send(Err(RedisError::Cancelled));
+            return Err(RedisError::Cancelled);
         }
         state.send_replace(RedisState::Connected);
         if ready.send(Ok(())).is_err() {
@@ -119,6 +99,7 @@ pub(super) async fn run(work: Work<'_>) -> Result<(), RedisError> {
     };
     tokio::select! {
         biased;
+        _ = authorization.cancelled() => Err(RedisError::Cancelled),
         _ = stop.cancelled() => Ok(()),
         failure = failed.wait_for(|failure| failure.is_some()) =>
             Err(failure.ok().and_then(|failure| failure.clone()).unwrap_or(RedisError::Closed)),
@@ -133,15 +114,30 @@ async fn set_binding(
     binding: &RedisSubscriptionBinding,
     add: bool,
 ) -> Result<(), RedisError> {
-    match (binding, add) {
-        (RedisSubscriptionBinding::Exact(channel), true) => connection.subscribe(channel).await,
-        (RedisSubscriptionBinding::Exact(channel), false) => connection.unsubscribe(channel).await,
-        (RedisSubscriptionBinding::Pattern(pattern), true) => connection.psubscribe(pattern).await,
-        (RedisSubscriptionBinding::Pattern(pattern), false) => {
-            connection.punsubscribe(pattern).await
+    // The convenience methods discard the response. Require the matching RESP3
+    // acknowledgement and count before publishing Connected or successful removal.
+    let (command, expected, channel) = match (binding, add) {
+        (RedisSubscriptionBinding::Exact(c), true) => ("SUBSCRIBE", PushKind::Subscribe, c),
+        (RedisSubscriptionBinding::Exact(c), false) => ("UNSUBSCRIBE", PushKind::Unsubscribe, c),
+        (RedisSubscriptionBinding::Pattern(p), true) => ("PSUBSCRIBE", PushKind::PSubscribe, p),
+        (RedisSubscriptionBinding::Pattern(p), false) => {
+            ("PUNSUBSCRIBE", PushKind::PUnsubscribe, p)
+        }
+    };
+    let ack: Value = redis::cmd(command)
+        .arg(channel.as_slice())
+        .query_async(connection)
+        .await
+        .map_err(connection::server_failure)?;
+    if let Value::Push { kind, data } = ack {
+        if kind == expected
+            && matches!(data.as_slice(), [Value::BulkString(actual), Value::Int(count)]
+                if actual == channel && *count == i64::from(add))
+        {
+            return Ok(());
         }
     }
-    .map_err(|_| RedisError::Transport)
+    Err(RedisError::InvalidReply)
 }
 
 fn convert(

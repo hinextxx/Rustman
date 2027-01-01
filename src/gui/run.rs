@@ -229,11 +229,12 @@ pub fn run_native_gui() -> anyhow::Result<()> {
 
     let nats = rustman_application::nats::NatsService::with_artifacts(rustman_network::nats::NatsAdapter, rustman_infrastructure::artifact::TokioArtifactReader);
     let nats_shutdown = nats.clone();
-    let redis = rustman_application::redis::RedisServices::new(
+    let redis = rustman_application::redis::RedisServices::with_artifacts(
         rustman_network::redis::RedisAdapter,
         rustman_network::redis::RedisPubSubAdapter,
         rustman_network::redis::RedisPublishAdapter,
         rustman_network::redis::RedisWriteAdapter,
+        rustman_infrastructure::artifact::TokioArtifactReader,
     );
     let redis_shutdown = redis.clone();
     let (startup_tx, startup_rx) = tokio::sync::oneshot::channel();

@@ -158,7 +158,7 @@ cd Rustman
 | 实验性功能 | 当前支持范围 |
 | --- | --- |
 | [NATS](docs/design/nats-core-workspace.md) | 连接已有资源的外部消息代理，支持核心消息收发和部分 JetStream 操作 |
-| [Redis](docs/design/redis-debugging.md) | 以 IP 地址直接连接外部明文服务器，支持按类型读取、PubSub 和经审核的单键写入 |
+| [Redis](docs/design/redis-debugging.md) | 支持按类型读取、PubSub 和经复核的单键写入。可通过 IP 地址使用 TLS、可选的双向 TLS 和仅在当前会话有效的 ACL 凭据，也可以在可信网络中使用匿名明文连接。 |
 | [SNMP](docs/snmp-workflows.md) | v2c 数值型 OID 读取、只读代理，以及有限的 Trap 和 Inform 操作 |
 | [DL/T 645-2007](docs/capabilities.md) | 通过串口或透明 TCP 执行只读操作，支持本地电表模拟 |
 | [IEC 104](docs/capabilities.md#iec-104) | 在可信实验环境中接收遥测数据，可主动启用直接控制。本地站点的控制完成流程尚未验证。 |

@@ -22,6 +22,16 @@ pub(super) async fn validate(
     let projection = WorkspaceApplication::new(workspace, records.clone())
         .projection()
         .await?;
+    // A native read may mask credential-bearing Redis endpoints from older
+    // releases. A raw snapshot must never carry the original text into an archive.
+    for request in projection.requests.iter().map(|r| &r.saved.definition)
+        .chain(projection.recovery_drafts.iter().map(|d| &d.definition))
+        .chain(projection.history.iter().map(|h| &h.value.request))
+    {
+        if let crate::domain::request::ProtocolDefinition::Redis(redis) = &request.protocol {
+            redis.validate_for_save().map_err(|_| StorageError::InvalidDocument)?;
+        }
+    }
     let profiles = validate_catalog(records.clone(), &projection).await?;
 
     let desktop = if options.recovery {

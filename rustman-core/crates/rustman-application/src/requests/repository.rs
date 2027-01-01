@@ -395,7 +395,7 @@ impl RequestWorkspace {
             if document.version != FORMAT_VERSION
                 || document.workspace_id != self.workspace_id
                 || document.draft_id != draft_id
-                || document.definition.validate_for_save().is_err()
+                || document.definition.validate_for_open().is_err()
                 || document.authoring.validate(&document.definition).is_err()
             {
                 return Err(StorageError::InvalidDocument);
@@ -427,6 +427,8 @@ impl RequestWorkspace {
         if document.version != FORMAT_VERSION
             || document.workspace_id != self.workspace_id
             || document.draft_id != id
+            || matches!(document.definition.protocol, rustman_domain::request::ProtocolDefinition::Redis(_))
+                && document.definition.validate_for_open().is_err()
             || document.authoring.validate(&document.definition).is_err()
         {
             return Err(StorageError::InvalidDocument);
@@ -475,7 +477,7 @@ impl RequestWorkspace {
         if document.version != FORMAT_VERSION
             || document.workspace_id != self.workspace_id
             || document.request_id != id
-            || document.definition.validate_for_save().is_err()
+            || document.definition.validate_for_open().is_err()
                 || document.authoring.validate(&document.definition).is_err()
         {
             return Err(StorageError::InvalidDocument);

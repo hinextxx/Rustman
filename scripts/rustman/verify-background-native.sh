@@ -13,6 +13,9 @@ cargo build --locked --example background_peer
 bash scripts/rustman/prepare-dev-native.sh
 native="$RUSTMAN_ACCEPTANCE_ROOT/dev-native"
 printf '%s' 'Rustman disposable background exercise' > "$native/workspace/.background-exercise"
+if [[ "${RUSTMAN_BACKGROUND_REDIS:-}" == 1 ]]; then
+    printf '%s' 'Redis dialog only' > "$native/workspace/.background-redis"
+fi
 for cycle in 1 2 3 4; do
     python3 - "$native" "$cycle" "$CARGO_TARGET_DIR/debug/rustman" <<'PY'
 import atexit
@@ -50,7 +53,7 @@ while time.monotonic() < deadline:
         continue
     if any(row[3] != "ok" for row in rows):
         raise SystemExit(f"Failed exercise in cycle {cycle}: {rows[-1]}")
-    steps = 22 if peer else 4
+    steps = 22 if peer else (8 if os.environ.get("RUSTMAN_BACKGROUND_REDIS") == "1" else 4)
     if len(rows) < steps:
         continue
     pid, handle = rows[0][:2]
@@ -87,6 +90,8 @@ if (sum(item["event"] == "installed" for item in observations) != cycle
         or content.count("GUI: window init complete") != cycle):
     raise SystemExit("Unexpected window activity, startup failure or incomplete diagnostics")
 print(f"Cycle {cycle} passed, process {pid}, GPUI window {handle}, no activation observed")
+if steps == 8:
+    print("Redis TLS and masked ACL controls passed. Dialog dismissed without credentials or a connection.")
 PY
 done
 printf 'Three edit/restart cycles and final readback passed in %s\n' "$native"

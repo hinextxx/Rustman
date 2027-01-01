@@ -2,9 +2,10 @@
 use super::one_shot::OperationOwner;
 use crate::{environment::TemplateContext, payloads, sockets::SocketEncodingExt};
 use rustman_domain::request::{
-    MAX_REDIS_PUBLICATION_INPUT, RedisDefinition, RedisWriteCondition, RedisWriteExpiry,
+    RedisDefinition, RedisSecuritySelection, RedisWriteCondition, RedisWriteExpiry,
+    MAX_REDIS_PUBLICATION_INPUT,
 };
-use rustman_protocol_api::redis::{RedisConfig, RedisError, write::*};
+use rustman_protocol_api::redis::{write::*, RedisConfig, RedisError};
 use std::{
     sync::{Arc, Weak},
     time::{Duration, Instant},
@@ -18,6 +19,13 @@ pub struct RedisWriteReview {
     created: Instant,
     config: RedisConfig,
     command: RedisSet,
+    selection: Option<RedisSecuritySelection>,
+}
+
+impl std::fmt::Debug for RedisWriteReview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RedisWriteReview").finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -46,6 +54,23 @@ impl RedisWriteReview {
 
     pub fn remaining(&self) -> Duration {
         REVIEW_LIFETIME.saturating_sub(self.created.elapsed())
+    }
+
+    /// Recheck the displayed authority without reopening artifacts or taking
+    /// a fresh credential snapshot. Replacement invalidates this frozen review.
+    pub fn matches(&self, input: &RedisDefinition, context: &TemplateContext) -> bool {
+        self.selection == input.security
+            && !self.remaining().is_zero()
+            && self.config.address().is_ok()
+            && super::security::resolve(input, context).is_ok_and(|(endpoint, timeout_ms)| {
+                endpoint == self.config.endpoint && timeout_ms == self.config.timeout_ms
+            })
+            && RedisWriteService::command(input, context).is_ok_and(|command| {
+                command.key == self.command.key
+                    && command.value == self.command.value
+                    && command.condition == self.command.condition
+                    && command.expiry == self.command.expiry
+            })
     }
 }
 
@@ -78,10 +103,30 @@ impl RedisWriteService {
         input: &RedisDefinition,
         context: &TemplateContext,
     ) -> Result<RedisWriteReview, String> {
+        self.review_prepared(input, context, super::prepare_connection(input, context)?)
+    }
+
+    pub(super) fn review_prepared(
+        &self,
+        input: &RedisDefinition,
+        context: &TemplateContext,
+        config: RedisConfig,
+    ) -> Result<RedisWriteReview, String> {
         if self.0.operations.is_closed() {
             return Err("Redis write owner is closed".into());
         }
-        let config = super::prepare_connection(input, context)?;
+        let command = Self::command(input, context)?;
+        config.address().map_err(|error| error.to_string())?;
+        Ok(RedisWriteReview {
+            owner: Arc::downgrade(&self.0.identity),
+            created: Instant::now(),
+            config,
+            command,
+            selection: input.security.clone(),
+        })
+    }
+
+    fn command(input: &RedisDefinition, context: &TemplateContext) -> Result<RedisSet, String> {
         let draft = input
             .write
             .as_ref()
@@ -113,12 +158,7 @@ impl RedisWriteService {
             expiry,
         };
         command.validate().map_err(|e| e.to_string())?;
-        Ok(RedisWriteReview {
-            owner: Arc::downgrade(&self.0.identity),
-            created: Instant::now(),
-            config,
-            command,
-        })
+        Ok(command)
     }
 
     /// Consumes the exact displayed review. A failed or uncertain commit cannot be replayed.
@@ -138,6 +178,7 @@ impl RedisWriteService {
         self.0
             .operations
             .run(cancellation, move |attempt| async move {
+                review.config.address()?;
                 let scope = review.scope();
                 let started = Instant::now();
                 let outcome = writer.set(review.config, review.command, attempt).await?;

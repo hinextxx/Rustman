@@ -12,9 +12,9 @@ use rustman_application::domain::{
 mod editor;
 
 pub(super) const TLS_SETTINGS_DESCRIPTION: &str =
-    "Private CA and client certificates for REST, Runner, GraphQL, SSE, WebSocket, Socket.IO, MQTT, NATS and raw TCP TLS. Profiles match one exact origin.";
+    "Private CA and client certificates for REST, Runner, GraphQL, SSE, WebSocket, Socket.IO, MQTT, NATS, Redis and raw TCP TLS. Profiles match one exact origin.";
 pub(super) const TLS_SCOPE_HELP: &str =
-    "Use https://host[:port] for HTTPS and WSS, including Socket.IO and MQTT over WSS. Use mqtts://host[:port] for MQTTS, tcps://host:port for TCP TLS, and tls://IP:port for NATS (explicit CA required). Scheme, host and port must match; paths are not part of the scope.";
+    "Use https://host[:port] for HTTPS and WSS, including Socket.IO and MQTT over WSS. Use mqtts://host[:port] for MQTTS, tcps://host:port for TCP TLS, tls://IP:port for NATS and rediss://IP:port for Redis. NATS and Redis require an explicit CA. Match the exact origin without a path.";
 
 impl RustmanAppView {
     pub(super) fn render_tls_profiles(&self, cx: &Context<Self>) -> impl IntoElement {

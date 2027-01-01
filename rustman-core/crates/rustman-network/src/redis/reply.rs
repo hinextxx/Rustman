@@ -2,6 +2,16 @@
 use redis::Value;
 use rustman_protocol_api::redis::*;
 
+/// A peer can put credential text in either the code or detail of an error.
+pub(super) fn secure_error(code: &str) -> Result<RedisReply, RedisError> {
+    let code = match code {
+        "NOAUTH" | "WRONGPASS" | "NOPERM" | "WRONGTYPE" | "LOADING" | "BUSY" | "TRYAGAIN"
+        | "CLUSTERDOWN" | "MOVED" | "ASK" | "READONLY" | "OOM" => code,
+        _ => "ERR",
+    };
+    server_error(code, "")
+}
+
 pub(super) fn server_error(code: &str, detail: &str) -> Result<RedisReply, RedisError> {
     if code.len() > 64 || detail.len() > 1024 {
         return Err(RedisError::ReplyTooLarge);

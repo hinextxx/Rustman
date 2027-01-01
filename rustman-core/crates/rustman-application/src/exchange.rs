@@ -105,6 +105,9 @@ impl ExchangeDocument {
 
     pub(crate) fn invalidate_local_tls(&mut self) {
         for request in &mut self.requests {
+            if let rustman_domain::request::ProtocolDefinition::Redis(redis) = &mut request.definition.protocol {
+                if let Some(security) = &mut redis.security { security.invalidate_local_references(); }
+            }
             if let rustman_domain::request::ProtocolDefinition::Nats(nats) = &mut request.definition.protocol {
                 if let Some(security) = &mut nats.security { security.invalidate_local_references(); }
             }

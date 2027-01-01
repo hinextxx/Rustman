@@ -1,7 +1,7 @@
 //! One immutable binding and one upstream driver per owned subscription.
 mod worker;
 
-use super::Permit;
+use super::{connection, Permit};
 use async_trait::async_trait;
 use rustman_protocol_api::redis::{pubsub::*, *};
 use std::{
@@ -23,6 +23,7 @@ struct Session {
     removing: AtomicBool,
     commands: mpsc::Sender<Removal>,
     stop: CancellationToken,
+    authorization: CancellationToken,
     state: watch::Receiver<RedisState>,
 }
 
@@ -63,6 +64,7 @@ impl RedisSubscriber for RedisPubSubAdapter {
             removing: AtomicBool::new(false),
             commands,
             stop: stop.clone(),
+            authorization: connection::authorization(&config),
             state: observed,
         });
         tokio::spawn(async move {
@@ -84,6 +86,7 @@ impl RedisSubscriber for RedisPubSubAdapter {
         let result = tokio::select! {
             biased;
             _ = cancellation.cancelled() => Err(RedisError::Cancelled),
+            _ = session.authorization.cancelled() => Err(RedisError::Cancelled),
             result = start => result.unwrap_or(Err(RedisError::Transport)),
         };
         if let Err(error) = result {
@@ -109,7 +112,7 @@ impl RedisSubscription for Session {
     }
 
     async fn unsubscribe(&self, cancellation: CancellationToken) -> Result<(), RedisError> {
-        if cancellation.is_cancelled() {
+        if cancellation.is_cancelled() || self.authorization.is_cancelled() {
             return Err(RedisError::Cancelled);
         }
         if self.stop.is_cancelled() || *self.state.borrow() != RedisState::Connected {
@@ -126,6 +129,7 @@ impl RedisSubscription for Session {
         let result = tokio::select! {
             biased;
             _ = cancellation.cancelled() => Err(RedisError::Cancelled),
+            _ = self.authorization.cancelled() => Err(RedisError::Cancelled),
             result = reply => result.unwrap_or(Err(RedisError::Closed)),
         };
         self.close().await?;

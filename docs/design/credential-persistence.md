@@ -8,6 +8,7 @@
 | GraphQL legacy Basic/Bearer/API Key and SSE Basic/Bearer | Known literal values are plaintext request input; an unavailable value remains unavailable until explicitly replaced |
 | Socket.IO namespace token/JSON and MQTT password | Literal request input is plaintext; these are not the session HTTP handshake credential store |
 | Session API Key/OAuth, including shared network Security | Only configuration and credential IDs are saved; key values, client secrets and tokens remain in the application session and must be supplied after restart |
+| Redis ACL | Username and password belong to a session and an exact TLS origin. The request saves a local reference. Collection exports and portable backups invalidate this reference. Re-enter credentials after restarting. |
 | Environment/request variables, manual headers, gRPC metadata, bodies and scripts | User-authored content may contain plaintext secrets; template substitution is not a vault |
 | Request history | Archived request definitions may retain literal secrets; clearing session credentials does not erase history |
 | Local Services test credentials | Plaintext fixture configuration; never use production credentials |

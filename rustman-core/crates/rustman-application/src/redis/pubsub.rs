@@ -83,6 +83,20 @@ impl RedisPubSubService {
         binding: RedisSubscriptionBinding,
         cancellation: CancellationToken,
     ) -> Result<(RedisSubscriptionClient, RedisSubscriptionInbox), RedisError> {
+        if config.security.is_some() {
+            return Err(RedisError::Invalid(
+                "Secure Redis requires scoped application preparation",
+            ));
+        }
+        self.subscribe_prepared(config, binding, cancellation).await
+    }
+
+    pub(super) async fn subscribe_prepared(
+        &self,
+        config: RedisConfig,
+        binding: RedisSubscriptionBinding,
+        cancellation: CancellationToken,
+    ) -> Result<(RedisSubscriptionClient, RedisSubscriptionInbox), RedisError> {
         config.address()?;
         binding.validate()?;
         if cancellation.is_cancelled() {
@@ -124,6 +138,7 @@ impl RedisPubSubService {
         binding: RedisSubscriptionBinding,
         attempt: CancellationToken,
     ) -> Result<(RedisSubscriptionClient, RedisSubscriptionInbox), RedisError> {
+        let authorization = super::security::authorization(&config);
         let connecting = self
             .0
             .connector
@@ -132,6 +147,7 @@ impl RedisPubSubService {
         let connection = tokio::select! {
             biased;
             _ = self.0.stop.cancelled() => { attempt.cancel(); connecting.await },
+            _ = authorization.cancelled() => { attempt.cancel(); connecting.await },
             result = &mut connecting => result,
         }?;
         self.0
@@ -141,11 +157,13 @@ impl RedisPubSubService {
             .push(connection.session.clone());
         let lease = self.0.stop.child_token();
         let stopped = lease.clone();
+        let revoked = authorization.clone();
         let closing = connection.session.clone();
         self.0.tasks.spawn(async move {
             let mut state = closing.state();
             tokio::select! {
                 _ = stopped.cancelled() => {},
+                _ = revoked.cancelled() => {},
                 _ = state.wait_for(|s| matches!(s, RedisState::Closed(_))) => {},
             }
             let _ = closing.close().await;
@@ -156,16 +174,21 @@ impl RedisPubSubService {
             state: connection.session.state(),
             receive: connection.messages,
             lease: lease.clone(),
+            authorization: authorization.clone(),
             accepting: accepting.clone(),
         };
         let client = RedisSubscriptionClient(Arc::new(ClientInner {
             session: connection.session,
             binding,
             lease,
+            authorization,
             accepting,
             operation: AsyncMutex::new(()),
         }));
-        if self.0.stop.is_cancelled() || attempt.is_cancelled() {
+        if self.0.stop.is_cancelled()
+            || attempt.is_cancelled()
+            || client.0.authorization.is_cancelled()
+        {
             client.close().await?;
             return Err(RedisError::Cancelled);
         }
@@ -215,6 +238,7 @@ struct ClientInner {
     session: Arc<dyn RedisSubscription>,
     binding: RedisSubscriptionBinding,
     lease: CancellationToken,
+    authorization: CancellationToken,
     accepting: Arc<AtomicBool>,
     operation: AsyncMutex<()>,
 }
@@ -239,13 +263,14 @@ impl RedisSubscriptionClient {
     pub fn accepts(&self, push: &RedisPush) -> bool {
         push.session_id == self.id()
             && !self.0.lease.is_cancelled()
+            && !self.0.authorization.is_cancelled()
             && self.0.accepting.load(Ordering::Acquire)
             && *self.state().borrow() == RedisState::Connected
     }
 
     pub async fn unsubscribe(&self, cancellation: CancellationToken) -> Result<(), RedisError> {
         let _operation = self.0.operation.try_lock().map_err(|_| RedisError::Busy)?;
-        if cancellation.is_cancelled() {
+        if cancellation.is_cancelled() || self.0.authorization.is_cancelled() {
             return Err(RedisError::Cancelled);
         }
         if self.0.lease.is_cancelled() || *self.state().borrow() != RedisState::Connected {
@@ -273,12 +298,14 @@ pub struct RedisSubscriptionInbox {
     receive: mpsc::Receiver<RedisPush>,
     state: watch::Receiver<RedisState>,
     lease: CancellationToken,
+    authorization: CancellationToken,
     accepting: Arc<AtomicBool>,
 }
 
 impl RedisSubscriptionInbox {
     fn active(&self) -> bool {
         !self.lease.is_cancelled()
+            && !self.authorization.is_cancelled()
             && self.accepting.load(Ordering::Acquire)
             && *self.state.borrow() == RedisState::Connected
     }
@@ -288,6 +315,7 @@ impl RedisSubscriptionInbox {
             if !self.active() {
                 // Removal fences delivery before its ACK; do not close the driver's inbox yet.
                 if self.lease.is_cancelled()
+                    || self.authorization.is_cancelled()
                     || matches!(*self.state.borrow(), RedisState::Closed(_))
                 {
                     self.receive.close();
@@ -298,6 +326,7 @@ impl RedisSubscriptionInbox {
             let push = tokio::select! {
                 biased;
                 _ = self.lease.cancelled() => continue,
+                _ = self.authorization.cancelled() => continue,
                 result = self.state.changed() => { if result.is_err() { return None; } continue; },
                 push = self.receive.recv() => push?,
             };

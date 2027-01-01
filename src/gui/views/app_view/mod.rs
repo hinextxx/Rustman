@@ -1467,7 +1467,7 @@ impl Render for RustmanAppView {
         let context = self.network_context(self.nats.read(cx).request_id().map(String::as_str));
         self.nats.update(cx, |view, _| view.set_context(context, self.snapshot.tls_profiles.clone()));
         let context = self.network_context(self.redis.read(cx).request_id().map(String::as_str));
-        self.redis.update(cx, |view, _| view.set_context(context));
+        self.redis.update(cx, |view, cx| view.set_context(context, &self.snapshot.tls_profiles, cx));
         self.sync_simulation_visibility();
         self.sync_simulation_rule_policy(window, cx);
         use gpui_kit::component::StyledExt as _;

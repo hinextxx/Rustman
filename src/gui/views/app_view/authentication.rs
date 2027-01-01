@@ -32,7 +32,7 @@ impl RustmanAppView {
         self.open_deferred_confirmation(cx,move |dialog,_,_| {
             let view=view.clone();
             dialog.title(tr("Clear all session credentials?"))
-                .child(Label::new(credential_policy::CLEAR_SESSION_HINT).whitespace_normal())
+                .child(Label::new(tr(credential_policy::CLEAR_SESSION_HINT)).whitespace_normal())
                 .confirm().button_props(DialogButtonProps::default().show_cancel(true).ok_text(tr("Clear all")).cancel_text(tr("Cancel")))
                 .on_ok(move |_,_,cx|view.update(cx,|this,cx|this.queue_gui_intent(GuiIntent::ClearAuthenticationSession,cx)))
         });

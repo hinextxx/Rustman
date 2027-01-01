@@ -7,6 +7,8 @@ use gpui_kit::component::{
 };
 use rustman_application::{
     domain::request::{ProtocolDefinition, RedisDefinition, RedisOperation, RequestDefinition},
+    domain::{request::RedisSecuritySelection, tls::TlsProfile},
+    preparation::PreparationOptions,
     protocol::redis::{RedisRead, RedisReply, RedisState, RedisValue},
     redis::{self as policy, ReadObservation, RedisClient, RedisServices},
     sockets::{SocketEncoding, SocketEncodingExt},
@@ -15,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 mod persistence;
 mod pubsub;
 mod response;
+mod security;
 mod write;
 
 pub(super) struct RedisWorkspace {
@@ -46,6 +49,10 @@ pub(super) struct RedisWorkspace {
     pattern_encoding: SocketEncoding,
     pattern_select: Entity<SelectState<SearchableVec<&'static str>>>,
     context: crate::gui::environment::TemplateContext,
+    security: Option<RedisSecuritySelection>,
+    security_form: Option<WeakEntity<security::SecurityForm>>,
+    tls_profiles: Vec<TlsProfile>,
+    credential_generation: uuid::Uuid,
     client: Option<RedisClient>,
     cancellation: Option<CancellationToken>,
     closing: bool,
@@ -96,7 +103,11 @@ impl RedisWorkspace {
             save_pending: None,
             draft_pending: None,
             name: Self::input("Untitled Redis Request", "Request name", window, cx),
-            url: Self::input("", "redis://127.0.0.1:6379/0", window, cx),
+            url: cx.new(|cx| InputState::new(window, cx)
+                .placeholder("redis://127.0.0.1:6379/0")
+                .validate(|value, _| value.len() <= 2048
+                    && !value.contains(['@', '?', '#', '%'])
+                    && !value.chars().any(char::is_control))),
             timeout: Self::input("2000", "Timeout ms", window, cx),
             key: Self::input("", "Key (empty key is valid)", window, cx),
             pattern: Self::input("*", "MATCH pattern", window, cx),
@@ -115,6 +126,10 @@ impl RedisWorkspace {
             pattern_encoding: SocketEncoding::Text,
             pattern_select: Self::select(vec!["Text", "Hex"], window, cx),
             context: crate::gui::environment::capture_environment([]),
+            security: None,
+            security_form: None,
+            tls_profiles: Vec::new(),
+            credential_generation: uuid::Uuid::new_v4(),
             client: None,
             cancellation: None,
             closing: false,
@@ -126,6 +141,7 @@ impl RedisWorkspace {
             response: None,
             revision: 0,
         };
+        cx.observe(&view.url, |_, _, cx| cx.notify()).detach();
         cx.subscribe(
             &view.operation_select,
             |this, _, event: &SelectEvent<SearchableVec<&'static str>>, cx| {
@@ -239,9 +255,6 @@ impl RedisWorkspace {
         }
         cx.notify();
     }
-    pub(super) fn set_context(&mut self, context: crate::gui::environment::TemplateContext) {
-        self.context = context;
-    }
     pub(super) fn shutdown_service(&mut self, cx: &mut Context<Self>) -> RedisServices {
         self.disconnect(cx);
         self.service.clone()
@@ -270,14 +283,11 @@ impl RedisWorkspace {
             self.disconnect_read(cx);
             return;
         }
-        if self.saving || self.creating {
+        if self.saving || self.creating || self.pending.is_some() {
             return;
         }
-        let config = match self
-            .capture(cx)
-            .and_then(|draft| policy::prepare_connection(&draft, &self.context))
-        {
-            Ok(config) => config,
+        let draft = match self.capture(cx) {
+            Ok(draft) => draft,
             Err(error) => {
                 self.status = error;
                 cx.notify();
@@ -290,18 +300,22 @@ impl RedisWorkspace {
         self.cancellation = Some(cancellation.clone());
         self.response = None;
         self.status = "Connecting to selected Redis peer...".into();
-        let service = self.service.reads.clone();
+        let service = self.service.clone();
+        let context = self.context.clone();
+        let options = self.options();
         let runtime = self.runtime.clone();
         let pending = cancellation.clone();
-        let connect = runtime.spawn(async move { service.connect(config, pending).await });
+        let connect = runtime.spawn(async move {
+            service.connect_definition(&draft, &context, &options, pending).await
+        });
         self.job=Some(cx.spawn(async move |this,cx| {
             let client=match connect.await {
                 Ok(Ok(client))=>client,
-                result=>{let error=match result {Ok(Err(error))=>error.to_string(),_=>"Redis connection task failed".into()};
+                result=>{let error=match result {Ok(Err(error))=>tr(&error).to_owned(),_=>"Redis connection task failed".into()};
                     let _=this.update(cx,|view,cx|{if view.generation==generation {view.cancellation=None;view.closing=false;view.status=error;cx.notify();}});return;}
             };
             let mut state=client.state();
-            if this.update(cx,|view,cx|{if view.generation==generation {view.client=Some(client.clone());view.status="Connected - read-only; execute deliberately".into();cx.notify();}}).is_err() {cancellation.cancel();}
+            if this.update(cx,|view,cx|{if view.generation==generation && !view.closing {view.client=Some(client.clone());view.status="Connected - read-only; execute deliberately".into();cx.notify();}}).is_err() {cancellation.cancel();}
             let reason=tokio::select! {
                 _=cancellation.cancelled()=>"Disconnected - no automatic reconnect".to_string(),
                 result=state.wait_for(|s|matches!(s,RedisState::Closed(_)))=>match result {
@@ -444,6 +458,7 @@ impl RedisWorkspace {
             state.update(cx, |state, cx| state.set_value(value, window, cx));
         }
         self.operation = draft.operation;
+        self.security = draft.security;
         self.write.hydrate(draft.write, window, cx);
         self.pubsub.hydrate(draft.pubsub, draft.publication, window, cx);
         self.key_encoding = draft.key_encoding;
@@ -479,8 +494,14 @@ impl Render for RedisWorkspace {
             .child(h_flex().gap(WORKSPACE_GAP).items_center().flex_shrink_0().flex_wrap()
                 .child(div().flex_1().min_w(px(220.)).child(Input::new(&self.url).cleanable(true).disabled(live||editing)))
                 .child(tr("Timeout ms")).child(div().w(px(88.)).child(Input::new(&self.timeout).disabled(live||editing)))
+                .child(form_action("redis-security").label(tr("Security")).disabled(live || editing).on_click(cx.listener(|this, _, window, cx| this.open_security(window, cx))))
+                .when(self.credential_available(), |row| row.child(form_action("redis-forget")
+                    .label(tr("Forget")).tooltip(tr("Clear Redis credentials and disconnect"))
+                    .on_click(cx.listener(|this, _, _, cx| this.forget_credential(cx)))))
                 .child(form_action("redis-save").label(tr("Save")).disabled(editing).on_click(cx.listener(|this,_,_,cx|this.save(cx)))))
-            .child(div().text_xs().text_color(cx.theme().muted_foreground).flex_shrink_0().child("Experimental - trusted IP/plaintext only; no TLS or authentication. PubSub crosses databases. Writes require review; no replay."))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).flex_shrink_0()
+                .child(self.security_summary(cx))
+                .child(tr(" · Experimental. PubSub spans databases. SET requires review.")))
             .child(ui_layout::workspace_tabs("redis-capability-tabs").selected_index(self.tab)
                 .child(Tab::new().label(if self.cancellation.is_some() { "Reads (live)" } else { "Reads" }))
                 .child(Tab::new().label(if self.pubsub.busy() { "PubSub (live)" } else { "PubSub" }))

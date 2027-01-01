@@ -9,6 +9,7 @@ pub fn tls_profile_origin(value: &str) -> Result<String, &'static str> {
     if value.starts_with("https:") { return https_origin(value); }
     if value.starts_with("tcps:") { return tcp_tls_origin(value); }
     if value.starts_with("tls:") { return nats_tls_origin(value); }
+    if value.starts_with("rediss:") { return redis_tls_origin(value); }
     let url = url::Url::parse(value).map_err(|_| "Invalid TLS scope")?;
     if url.scheme() != "mqtts" || !matches!(url.path(), "" | "/")
         || url.query().is_some() || url.fragment().is_some()
@@ -53,11 +54,17 @@ pub fn nats_tls_origin(value: &str) -> Result<String, &'static str> {
     Ok(format!("tls://{host}:{port}"))
 }
 
+/// Redis databases share one server identity. Other transport scopes are never valid here.
+pub fn redis_tls_origin(value: &str) -> Result<String, &'static str> {
+    crate::redis::tls_origin(value)
+}
+
 pub fn matches_tls_scope(scope: &str, endpoint: &str) -> bool {
     let Ok(url) = url::Url::parse(endpoint) else { return false; };
     if !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() { return false; }
     match url.scheme() {
         "tls" => nats_tls_origin(endpoint).is_ok_and(|origin| origin == scope),
+        "rediss" => redis_tls_origin(endpoint).is_ok_and(|origin| origin == scope),
         "tcps" => tcp_tls_origin(endpoint).is_ok_and(|origin| origin == scope),
         "https" => matches_tls_origin(scope, endpoint),
         "wss" => websocket_http_endpoint(endpoint).is_ok_and(|endpoint| matches_tls_origin(scope, &endpoint)),

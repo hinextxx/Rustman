@@ -21,15 +21,15 @@ impl RedisWorkspace {
         if self.pending.is_some() {
             return false;
         }
-        match (self.capture(cx), &self.baseline) {
-            (Ok(current), Some((name, saved))) => {
+        let current = self.capture_fields(cx);
+        match &self.baseline {
+            Some((name, saved)) => {
                 current != *saved || self.name.read(cx).value().as_ref() != name
             }
-            (Ok(current), None) => {
+            None => {
                 current != RedisDefinition::default()
                     || self.name.read(cx).value().as_ref() != UNTITLED
             }
-            (Err(_), _) => true,
         }
     }
 
@@ -48,7 +48,15 @@ impl RedisWorkspace {
         &self,
         cx: &App,
     ) -> Result<RedisDefinition, String> {
-        let draft = RedisDefinition {
+        let draft = self.capture_fields(cx);
+        draft.validate_for_save().map_err(tr)?;
+        Ok(draft)
+    }
+
+    // Compare even unloaded legacy endpoints without making them serializable.
+    fn capture_fields(&self, cx: &App) -> RedisDefinition {
+        RedisDefinition {
+            security: self.security.clone(),
             write: self.write.capture(cx),
             pubsub: self.pubsub.capture_subscription(cx),
             publication: self.pubsub.capture_publication(cx),
@@ -60,9 +68,7 @@ impl RedisWorkspace {
             pattern: self.pattern.read(cx).value().to_string(),
             pattern_encoding: self.pattern_encoding,
             scan_count: self.count.read(cx).value().to_string(),
-        };
-        draft.validate_for_save()?;
-        Ok(draft)
+        }
     }
 
     pub(in crate::gui::views::app_view) fn flush(
@@ -72,7 +78,8 @@ impl RedisWorkspace {
         if self.pending.is_some()
             || self.saving
             || self.creating
-            || (self.id.is_none() && !self.dirty(cx))
+            || ((self.id.is_none() || self.baseline.as_ref().is_some_and(|(_, draft)| draft.endpoint_unavailable()))
+                && !self.dirty(cx))
         {
             return Ok(());
         }
@@ -251,7 +258,11 @@ impl RedisWorkspace {
                     self.creating = false;
                     self.response = None;
 
-                    self.status = "Disconnected - no read or cursor is restored".into();
+                    self.status = if draft.endpoint_unavailable() {
+                        tr("Replace the unavailable Redis endpoint before saving or connecting").into()
+                    } else {
+                        "Disconnected - no read or cursor is restored".into()
+                    };
                     cx.notify();
                     return snapshot.sidebar.selected_request_id.as_ref() == Some(&request.id);
                 }

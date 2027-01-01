@@ -83,6 +83,50 @@ pub(crate) fn rustls_client(tls: &TlsClientConfig) -> Result<rustls::ClientConfi
     }
 }
 
+/// Redis and NATS require explicit roots. NATS also uses an empty trust store
+/// for plaintext connections to avoid inheriting any native trust.
+#[cfg(any(feature = "redis", feature = "nats"))]
+pub(crate) fn explicit_client(
+    tls: Option<&TlsClientConfig>,
+) -> Result<rustls::ClientConfig, ProtocolError> {
+    let mut roots = rustls::RootCertStore::empty();
+    if let Some(tls) = tls {
+        validate_tls_material(tls)?;
+        let ca = tls
+            .ca_pem
+            .as_deref()
+            .ok_or_else(|| invalid("An explicit CA is required"))?;
+        for cert in certificates(ca)? {
+            roots
+                .add(cert)
+                .map_err(|_| invalid("Invalid CA certificate"))?;
+        }
+    }
+    let builder = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
+        rustls_graviola::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|_| invalid("No supported TLS protocol version"))?
+    .with_root_certificates(roots);
+    let identity = tls.and_then(|tls| {
+        tls.client_certificate_pem
+            .as_deref()
+            .zip(tls.client_key_pem.as_deref())
+    });
+    match identity {
+        Some((cert, key)) => builder
+            .with_client_auth_cert(
+                certificates(cert)?,
+                PrivateKeyDer::Pkcs8(
+                    PrivatePkcs8KeyDer::from_pem_slice(key)
+                        .map_err(|_| invalid("Invalid client private key"))?,
+                ),
+            )
+            .map_err(|_| invalid("Invalid client certificate identity")),
+        None => Ok(builder.with_no_client_auth()),
+    }
+}
+
 pub(crate) fn certificates(pem: &[u8]) -> Result<Vec<CertificateDer<'static>>, ProtocolError> {
     let certs = CertificateDer::pem_slice_iter(pem)
         .collect::<Result<Vec<_>, _>>()

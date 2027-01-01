@@ -21,7 +21,7 @@ pub fn validate_profiles(profiles: &[TlsProfile]) -> Result<(), &'static str> {
             return Err("TLS profile names and identities must be unique");
         }
         if tls_profile_origin(&profile.origin)? != profile.origin {
-            return Err("TLS scope must be canonical: https://host[:port], mqtts://host[:port], tcps://host:port or tls://IP:port (NATS)");
+            return Err("Use a canonical TLS origin such as https://host, mqtts://host, tcps://host:port, tls://IP:port (NATS) or rediss://IP:port (Redis)");
         }
         if profile.ca_file.is_none() && profile.client.is_none() {
             return Err("Choose a CA file or a client certificate and key");

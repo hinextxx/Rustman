@@ -15,7 +15,7 @@ mod graphql;
 mod headers;
 #[cfg(feature = "http")]
 mod http;
-#[cfg(any(feature = "http", feature = "graphql", feature = "sse", feature = "websocket", feature = "mqtt", feature = "socketio", feature = "grpc", feature = "tcp", feature = "nats"))]
+#[cfg(any(feature = "http", feature = "graphql", feature = "sse", feature = "websocket", feature = "mqtt", feature = "socketio", feature = "grpc", feature = "tcp", feature = "nats", feature = "redis"))]
 mod http_tls;
 #[cfg(any(feature = "websocket", feature = "graphql"))]
 mod websocket_security;

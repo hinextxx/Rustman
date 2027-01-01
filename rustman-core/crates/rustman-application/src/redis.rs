@@ -15,6 +15,8 @@ pub use publication::{
 };
 mod services;
 pub use services::RedisServices;
+mod security;
+pub use security::{connection_endpoint, RedisCredentials};
 
 use crate::{environment::TemplateContext, sockets::SocketEncodingExt};
 use rustman_domain::request::{RedisDefinition, RedisOperation, SocketEncoding};
@@ -24,16 +26,14 @@ pub fn prepare_connection(
     input: &RedisDefinition,
     context: &TemplateContext,
 ) -> Result<RedisConfig, String> {
-    input.validate_for_save()?;
+    let (endpoint, timeout_ms) = security::resolve(input, context)?;
+    if input.security.is_some() {
+        return Err("Use scoped preparation for Redis TLS".into());
+    }
     let config = RedisConfig {
-        endpoint: context
-            .resolve(&input.endpoint)
-            .map_err(|e| e.to_string())?,
-        timeout_ms: context
-            .resolve(&input.timeout_ms)
-            .map_err(|e| e.to_string())?
-            .parse()
-            .map_err(|_| "Timeout must be whole milliseconds")?,
+        endpoint,
+        timeout_ms,
+        security: None,
     };
     config.address().map_err(|e| e.to_string())?;
     Ok(config)

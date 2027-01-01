@@ -1,11 +1,8 @@
-use super::{reply, Pending};
-use redis::{aio::MultiplexedConnection, AsyncConnectionConfig, Value};
+use super::{connection, reply, Pending};
+use redis::{aio::MultiplexedConnection, ProtocolVersion, Value};
 use rustman_protocol_api::redis::*;
 use std::time::Duration;
-use tokio::{
-    net::TcpStream,
-    sync::{mpsc, oneshot, watch},
-};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 pub(super) async fn run(
@@ -16,30 +13,10 @@ pub(super) async fn run(
     ready: oneshot::Sender<Result<(), RedisError>>,
 ) -> Result<(), RedisError> {
     let timeout = Duration::from_millis(u64::from(config.timeout_ms));
-    let client =
-        redis::Client::open(config.endpoint.as_str()).map_err(|_| RedisError::Transport)?;
-    let opening = async {
-        let stream = TcpStream::connect(config.address()?)
-            .await
-            .map_err(|_| RedisError::Transport)?;
-        let options = AsyncConnectionConfig::new()
-            // Rustman's outer deadline must not be preempted by redis-rs's 500 ms default.
-            .set_response_timeout(None)
-            .set_pipeline_buffer_size(1)
-            .set_concurrency_limit(1);
-        MultiplexedConnection::new_with_config(
-            client.get_connection_info().redis_settings(),
-            stream,
-            options,
-        )
-        .await
-        .map_err(|_| RedisError::Transport)
-    };
-    let connection = tokio::select! {
-        biased;
-        _ = stop.cancelled() => Err(RedisError::Cancelled),
-        result = tokio::time::timeout(timeout, opening) => result.map_err(|_| RedisError::Timeout).and_then(|r| r),
-    };
+    let authorization = connection::authorization(&config);
+    let secure = config.security.is_some();
+    let connection =
+        connection::open(config, connection::options(), ProtocolVersion::RESP2, &stop).await;
     let (mut connection, driver) = match connection {
         Ok(connection) => connection,
         Err(error) => {
@@ -47,6 +24,10 @@ pub(super) async fn run(
             return Err(error);
         }
     };
+    if authorization.is_cancelled() || stop.is_cancelled() {
+        let _ = ready.send(Err(RedisError::Cancelled));
+        return Err(RedisError::Cancelled);
+    }
     state.send_replace(RedisState::Connected);
     if ready.send(Ok(())).is_err() {
         return Ok(());
@@ -57,10 +38,14 @@ pub(super) async fn run(
             let Some(pending) = receive.recv().await else {
                 return Ok(());
             };
-            let result = tokio::time::timeout(timeout, read(&mut connection, pending.command))
-                .await
-                .map_err(|_| RedisError::Timeout)
-                .and_then(|r| r);
+            if authorization.is_cancelled() {
+                return Err(RedisError::Cancelled);
+            }
+            let result =
+                tokio::time::timeout(timeout, read(&mut connection, pending.command, secure))
+                    .await
+                    .map_err(|_| RedisError::Timeout)
+                    .and_then(|r| r);
             let terminal = result.as_ref().err().cloned();
             let _ = pending.reply.send(result);
             if let Some(error) = terminal {
@@ -70,6 +55,7 @@ pub(super) async fn run(
     };
     tokio::select! {
         biased;
+        _ = authorization.cancelled() => Err(RedisError::Cancelled),
         _ = stop.cancelled() => Ok(()),
         result = commands => result,
         _ = driver => Err(RedisError::Transport),
@@ -79,6 +65,7 @@ pub(super) async fn run(
 async fn read(
     connection: &mut MultiplexedConnection,
     request: RedisRead,
+    secure: bool,
 ) -> Result<RedisReply, RedisError> {
     let mut command = match &request {
         RedisRead::Ping => redis::cmd("PING"),
@@ -120,6 +107,9 @@ async fn read(
     let value: Value = match command.query_async(connection).await {
         Ok(value) => value,
         Err(error) if error.code().is_some() => {
+            if secure {
+                return reply::secure_error(error.code().unwrap_or("ERR"));
+            }
             return reply::server_error(
                 error.code().unwrap_or("ERR"),
                 error.detail().unwrap_or(""),

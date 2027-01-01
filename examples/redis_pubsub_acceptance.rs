@@ -37,6 +37,7 @@ impl Drop for Driver {
 
 fn config(endpoint: &str, timeout_ms: u32) -> RedisConfig {
     RedisConfig {
+        security: None,
         endpoint: endpoint.into(),
         timeout_ms,
     }

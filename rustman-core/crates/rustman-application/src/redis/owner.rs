@@ -37,7 +37,23 @@ impl RedisService {
         config: RedisConfig,
         cancellation: CancellationToken,
     ) -> Result<RedisClient, RedisError> {
+        if config.security.is_some() {
+            return Err(RedisError::Invalid(
+                "Secure Redis requires scoped application preparation",
+            ));
+        }
+        self.connect_prepared(config, cancellation).await
+    }
+
+    pub(super) async fn connect_prepared(
+        &self,
+        config: RedisConfig,
+        cancellation: CancellationToken,
+    ) -> Result<RedisClient, RedisError> {
         config.address()?;
+        if cancellation.is_cancelled() {
+            return Err(RedisError::Cancelled);
+        }
         let admission = {
             let mut sessions = self
                 .0
@@ -73,11 +89,13 @@ impl RedisService {
         config: RedisConfig,
         attempt: CancellationToken,
     ) -> Result<RedisClient, RedisError> {
+        let authorization = super::security::authorization(&config);
         let connecting = self.0.connector.connect(config, attempt.clone());
         tokio::pin!(connecting);
         let session = tokio::select! {
             biased;
             _=self.0.stop.cancelled()=>{ attempt.cancel(); connecting.await },
+            _=authorization.cancelled()=>{ attempt.cancel(); connecting.await },
             result=&mut connecting=>result,
         }?;
         self.0
@@ -87,23 +105,29 @@ impl RedisService {
             .push(session.clone());
         let lease = self.0.stop.child_token();
         let stopped = lease.clone();
+        let revoked = authorization.clone();
         let closing = session.clone();
         self.0.tasks.spawn(async move {
             let mut state = closing.state();
             tokio::select! {
                 _=stopped.cancelled()=>{},
+                _=revoked.cancelled()=>{},
                 _=state.wait_for(|s|matches!(s,RedisState::Closed(_)))=>{},
             }
             let _ = closing.close().await;
         });
         let client = RedisClient(Arc::new(ClientInner {
             session,
+            authorization,
             lease,
             operation: AsyncMutex::new(()),
             id: SessionId::new(),
             continuation: Mutex::new(None),
         }));
-        if self.0.stop.is_cancelled() || attempt.is_cancelled() {
+        if self.0.stop.is_cancelled()
+            || attempt.is_cancelled()
+            || client.0.authorization.is_cancelled()
+        {
             client.close().await?;
             return Err(RedisError::Cancelled);
         }
@@ -151,6 +175,7 @@ struct ClientInner {
     id: SessionId,
     session: Arc<dyn RedisSession>,
     lease: CancellationToken,
+    authorization: CancellationToken,
     operation: AsyncMutex<()>,
     continuation: Mutex<Option<RedisScanContinuation>>,
 }
@@ -220,7 +245,7 @@ impl RedisClient {
         if self.0.lease.is_cancelled() || *self.state().borrow() != RedisState::Connected {
             return Err(RedisError::Closed);
         }
-        if cancellation.is_cancelled() {
+        if cancellation.is_cancelled() || self.0.authorization.is_cancelled() {
             return Err(RedisError::Cancelled);
         }
         {
@@ -245,6 +270,9 @@ impl RedisClient {
         }
         let started = Instant::now();
         let reply = self.0.session.read(command.clone(), cancellation).await?;
+        if self.0.authorization.is_cancelled() {
+            return Err(RedisError::Cancelled);
+        }
         let next = match (&command, &reply) {
             (RedisRead::Scan { pattern, count, .. }, RedisReply::ScanPage { cursor, .. })
                 if *cursor != 0 =>

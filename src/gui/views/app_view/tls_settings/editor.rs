@@ -100,7 +100,7 @@ impl RustmanAppView {
             let mut fields=layout.content().gap(WORKSPACE_GAP)
                 .child(Label::new(tr("Profile name"))).child(Input::new(&form.name).w_full())
                 .child(Label::new(tr("TLS scope (scheme, host and port)"))).child(Input::new(&form.origin).w_full())
-                .child(Label::new(TLS_SCOPE_HELP).text_sm().whitespace_normal());
+                .child(Label::new(tr(TLS_SCOPE_HELP)).text_sm().whitespace_normal());
             for (id,label,input) in [("tls-ca-file","Private CA bundle",&form.ca),("tls-cert-file","Client certificate chain",&form.cert),("tls-key-file","Client private key",&form.key)] {
                 let view=view.clone();let target=input.clone();
                 fields=fields.child(Label::new(label)).child(h_flex().w_full().gap_2().items_center()

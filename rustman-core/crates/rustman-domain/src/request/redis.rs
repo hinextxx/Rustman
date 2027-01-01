@@ -43,11 +43,14 @@ impl RedisOperation {
 #[serde(deny_unknown_fields)]
 pub struct RedisDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub security: Option<super::RedisSecuritySelection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pubsub: Option<RedisPubSubDefinition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub publication: Option<RedisPublicationDefinition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub write: Option<RedisWriteDefinition>,
+    #[serde(with = "super::redis_security::endpoint")]
     pub endpoint: String,
     pub timeout_ms: String,
     pub operation: RedisOperation,
@@ -144,6 +147,7 @@ impl std::fmt::Debug for RedisDefinition {
 impl Default for RedisDefinition {
     fn default() -> Self {
         Self {
+            security: None,
             pubsub: None,
             publication: None,
             write: None,
@@ -160,7 +164,22 @@ impl Default for RedisDefinition {
 }
 
 impl RedisDefinition {
+    pub fn endpoint_unavailable(&self) -> bool {
+        self.endpoint == super::redis_security::endpoint::UNAVAILABLE
+    }
+
     pub fn validate_for_save(&self) -> Result<(), &'static str> {
+        super::redis_security::endpoint::validate(&self.endpoint)?;
+        self.validate_for_open()
+    }
+
+    pub(super) fn validate_for_open(&self) -> Result<(), &'static str> {
+        if self.security.is_some() || !self.endpoint_unavailable() {
+            super::redis_security::endpoint::validate(&self.endpoint)?;
+        }
+        if let Some(security) = &self.security {
+            security.validate_for_save()?;
+        }
         if self.write.as_ref().is_some_and(|write| {
             write.key.len() > 4096
                 || write.value.len() > MAX_REDIS_PUBLICATION_INPUT
@@ -181,8 +200,7 @@ impl RedisDefinition {
         {
             return Err("Redis subscription draft exceeds 4096 bytes");
         }
-        if self.endpoint.len() > 2048
-            || self.timeout_ms.len() > 64
+        if self.timeout_ms.len() > 64
             || self.scan_count.len() > 64
             || self.key.len() > 4096
             || self.pattern.len() > 4096

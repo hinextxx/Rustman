@@ -11,7 +11,7 @@ on:
         description: Release version including the v prefix
         required: true
         type: string
-        default: v0.1.3
+        default: v0.1.4
 
 permissions:
   actions: read

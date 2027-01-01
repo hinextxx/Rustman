@@ -39,7 +39,12 @@ pub(crate) fn exclude_credentials(definition: &mut RequestDefinition) {
             mqtt.username.clear();
             mqtt.password = if anonymous { SecretInput::default() } else { SecretInput::Unavailable };
         }
-        ProtocolDefinition::Redis(_) | ProtocolDefinition::Tcp(_) | ProtocolDefinition::Udp(_) | ProtocolDefinition::Coap(_) | ProtocolDefinition::Serial(_) | ProtocolDefinition::Industrial(_) => {}
+        ProtocolDefinition::Redis(redis) => {
+            if let Some(security) = &mut redis.security {
+                security.invalidate_local_references();
+            }
+        }
+        ProtocolDefinition::Tcp(_) | ProtocolDefinition::Udp(_) | ProtocolDefinition::Coap(_) | ProtocolDefinition::Serial(_) | ProtocolDefinition::Industrial(_) => {}
     }
 }
 

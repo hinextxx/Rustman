@@ -36,6 +36,15 @@ impl std::fmt::Debug for HistoryEntry {
 impl HistoryEntry {
     pub fn validate(&self) -> Result<(), &'static str> {
         self.request.validate_for_save()?;
+        self.validate_identity()
+    }
+
+    pub fn validate_for_open(&self) -> Result<(), &'static str> {
+        self.request.validate_for_open()?;
+        self.validate_identity()
+    }
+
+    fn validate_identity(&self) -> Result<(), &'static str> {
         if [self.id.to_string(), self.workspace_id.to_string()]
             .iter()
             .any(|id| id == "00000000-0000-0000-0000-000000000000")

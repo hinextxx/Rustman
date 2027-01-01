@@ -29,12 +29,11 @@ impl RedisWorkspace {
         let prepared = self.capture(cx).and_then(|mut draft| {
             // Empty channel is valid, but only this explicit action grants execution authority.
             draft.pubsub.get_or_insert_with(Default::default);
-            Ok((
-                policy::prepare_connection(&draft, &self.context)?,
-                policy::prepare_subscription(&draft, &self.context)?,
-            ))
+            let endpoint = policy::connection_endpoint(&draft, &self.context)?;
+            let binding = policy::prepare_subscription(&draft, &self.context)?;
+            Ok((draft, endpoint, binding))
         });
-        let (config, binding) = match prepared {
+        let (draft, endpoint, binding) = match prepared {
             Ok(prepared) => prepared,
             Err(error) => {
                 self.pubsub.subscription_status = error;
@@ -47,7 +46,7 @@ impl RedisWorkspace {
             RedisSubscriptionBinding::Pattern(bytes) => ("pattern", bytes),
         };
         self.pubsub.subscription_scope =
-            format!("{} | {kind}: {}", config.endpoint, scope_preview(bytes));
+            format!("{endpoint} | {kind}: {}", scope_preview(bytes));
         self.pubsub.clear_receipts();
         self.pubsub.subscription_status = "Subscribing; waiting for acknowledgement...".into();
         let generation = uuid::Uuid::new_v4();
@@ -56,16 +55,19 @@ impl RedisWorkspace {
         let removal = CancellationToken::new();
         self.pubsub.stop = Some(stop.clone());
         self.pubsub.removal = removal.clone();
-        let service = self.service.subscriptions.clone();
+        let service = self.service.clone();
+        let context = self.context.clone();
+        let options = self.options();
         let attempt = stop.clone();
         let runtime = self.runtime.clone();
-        let connect =
-            runtime.spawn(async move { service.subscribe(config, binding, attempt).await });
+        let connect = runtime.spawn(async move {
+            service.subscribe_definition(&draft, &context, &options, attempt).await
+        });
         self.pubsub.job = Some(cx.spawn(async move |this, cx| {
             let (client, mut inbox) = match connect.await {
                 Ok(Ok(connection)) => connection,
                 result => {
-                    let error = match result { Ok(Err(error)) => error.to_string(), _ => "Subscription task failed".into() };
+                    let error = match result { Ok(Err(error)) => tr(&error).to_owned(), _ => "Subscription task failed".into() };
                     let _ = this.update(cx, |view, cx| {
                         if view.pubsub.generation == generation {
                             view.pubsub.stop = None;
@@ -149,12 +151,8 @@ impl RedisWorkspace {
         {
             return;
         }
-        let prepared = self.capture(cx).and_then(|mut draft| {
-            draft.publication.get_or_insert_with(Default::default);
-            policy::prepare_publication(&draft, &self.context)
-        });
-        let prepared = match prepared {
-            Ok(prepared) => prepared,
+        let mut draft = match self.capture(cx) {
+            Ok(draft) => draft,
             Err(error) => {
                 self.pubsub.publish_status = error;
                 self.pubsub.publish_scope = None;
@@ -162,25 +160,44 @@ impl RedisWorkspace {
                 return;
             }
         };
-        self.pubsub.publish_scope = Some(prepared.scope());
+        draft.publication.get_or_insert_with(Default::default);
+        self.pubsub.publish_scope = None;
         self.pubsub.publish_status =
             "Publishing once; editing the draft does not change this operation".into();
         let generation = uuid::Uuid::new_v4();
         self.pubsub.publish_generation = generation;
         let stop = CancellationToken::new();
         self.pubsub.publish_stop = Some(stop.clone());
-        let service = self.service.publications.clone();
-        let work = self
-            .runtime
-            .spawn(async move { service.publish(prepared, stop).await });
+        let service = self.service.clone();
+        let context = self.context.clone();
+        let options = self.options();
+        let work = self.runtime.spawn(async move {
+            let prepared = service.prepare_publication(&draft, &context, &options, stop.clone()).await?;
+            let scope = prepared.scope();
+            let result = service.publications.publish(prepared, stop).await;
+            Ok::<_, String>((scope, result))
+        });
         self.pubsub.publish_job = Some(cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 if view.pubsub.publish_generation != generation { return; }
                 view.pubsub.publish_stop = None;
-                view.pubsub.publish_status = match result {
-                    Ok(Ok(observation)) => {
-                        view.pubsub.publish_scope = Some(observation.scope);
+                let outcome = match result {
+                    Ok(Ok((scope, outcome))) => {
+                        view.pubsub.publish_scope = Some(scope);
+                        outcome
+                    }
+                    preparation => {
+                        view.pubsub.publish_status = match preparation {
+                            Ok(Err(error)) => tr(&error).to_owned(),
+                            _ => "Publication task failed; outcome unknown - no retry".into(),
+                        };
+                        cx.notify();
+                        return;
+                    }
+                };
+                view.pubsub.publish_status = match outcome {
+                    Ok(observation) => {
                         let outcome = match observation.outcome {
                             RedisPublishOutcome::Confirmed { receivers } => format!("Broker confirmed {receivers} receiver(s); not processing or durability"),
                             RedisPublishOutcome::Rejected => "Broker rejected publication".into(),
@@ -188,10 +205,9 @@ impl RedisWorkspace {
                         };
                         format!("{outcome} | {:.2} ms", observation.elapsed.as_secs_f64() * 1000.)
                     }
-                    Ok(Err(rustman_application::protocol::redis::RedisError::CleanupUnconfirmed)) =>
+                    Err(rustman_application::protocol::redis::RedisError::CleanupUnconfirmed) =>
                         "Publication outcome and cleanup unconfirmed; retry Quit, not Publish".into(),
-                    Ok(Err(error)) => format!("Not admitted: {error}"),
-                    Err(_) => "Publication task failed; outcome unknown - no retry".into(),
+                    Err(error) => format!("Not admitted: {error}"),
                 };
                 cx.notify();
             });

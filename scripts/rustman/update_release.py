@@ -17,7 +17,7 @@ from update_packages import (APP_ID, MAX_ARCHIVE, MAX_FILE, MAX_FILES, MAX_METAD
 
 
 PUBLIC_KEY = ROOT / "scripts/rustman/update-public-key.txt"
-BASELINE = "0.1.2"
+BASELINE = "0.1.3"
 
 
 def entry(entries, name, limit):

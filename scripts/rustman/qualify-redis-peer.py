@@ -42,7 +42,7 @@ MODES = {
 }
 
 
-def prepare(root, download):
+def prepare(root, download, *, tls=False):
     tools = root / "official-servers" / f"redis-{VERSION}"
     tools.mkdir(parents=True, exist_ok=True)
     archive = tools / "official-github-source.tar.gz"
@@ -57,6 +57,11 @@ def prepare(root, download):
     data = archive.read_bytes()
     if hashlib.sha256(data).hexdigest() != SHA256:
         raise RuntimeError("Cached official source archive digest mismatch")
+    if tls:
+        # Keep the TLS-enabled official peer independent of the plaintext
+        # qualification binary, which can be running during a soak.
+        tools = tools.with_name(f"redis-{VERSION}-tls")
+        tools.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as packed:
         members = packed.getmembers()
         prefix = f"redis-redis-{COMMIT[:7]}"
@@ -74,7 +79,10 @@ def prepare(root, download):
             for member in members:
                 if member.isfile() and (tools / member.name).read_bytes() != packed.extractfile(member).read():
                     raise RuntimeError(f"Changed official source: {member.name}")
-    run_logged(["make", "-j4", "MALLOC=libc", "BUILD_TLS=no", "redis-server"],
+    build = ["make", "-j4", "MALLOC=libc", "BUILD_TLS=yes" if tls else "BUILD_TLS=no"]
+    if tls and os.environ.get("OPENSSL_PREFIX"):
+        build.append("OPENSSL_PREFIX=" + os.environ["OPENSSL_PREFIX"])
+    run_logged([*build, "redis-server"],
                tools / "build.log", timeout=300, cwd=source)
     return source / "src/redis-server"
 

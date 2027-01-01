@@ -3,7 +3,7 @@ use gpui_kit::component::label::Label;
 
 pub(super) const SAVED_LITERAL_HINT: &str = "Stored with the request and its recovery draft as plaintext. Masking hides the display; it does not encrypt data.";
 pub(super) const SESSION_HINT: &str = "Session only: API key values, OAuth client secrets and tokens stay in memory. Provide them again after restarting Rustman.";
-pub(super) const CLEAR_SESSION_HINT: &str = "API key, OAuth and NATS session values must be entered again. NATS sessions using those values disconnect. Saved literal passwords, tokens, headers, environments, history and service-profile credentials are not erased.";
+pub(super) const CLEAR_SESSION_HINT: &str = "Re-enter API key, OAuth, NATS and Redis credentials after clearing this session. NATS and Redis connections using them close. Saved passwords, tokens, headers, environments, history and service profiles stay on disk.";
 pub(super) const GENERATED_CODE_HINT: &str = "Generated code can contain resolved credentials and other private request values. Review before copying, saving or sharing.";
 
 pub(super) fn saved_literal_hint() -> Label {
@@ -36,7 +36,7 @@ impl RustmanAppView {
                                 .min_w_0()
                                 .gap_1()
                                 .child(Label::new(*title).font_weight(FontWeight::BOLD))
-                                .child(Label::new(*detail).whitespace_normal().text_sm())
+                                .child(Label::new(tr(detail)).whitespace_normal().text_sm())
                         })),
                 )
         });

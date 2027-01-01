@@ -158,7 +158,7 @@ Verwende diese Funktionen nur in einer vertrauenswürdigen Laborumgebung. Ein er
 | Experimentelle Funktion | Derzeitiger Umfang |
 | --- | --- |
 | [NATS](docs/design/nats-core-workspace.md) | Grundlegender Nachrichtenaustausch und ausgewählte JetStream-Operationen mit vorhandenen Ressourcen auf einem externen Broker |
-| [Redis](docs/design/redis-debugging.md) | Typisierte Lesezugriffe, PubSub und geprüfte Schreibzugriffe auf einzelne Schlüssel. Die Verbindung zum externen Server erfolgt unverschlüsselt über eine direkt angegebene IP-Adresse. |
+| [Redis](docs/design/redis-debugging.md) | Typisierte Lesezugriffe, PubSub und geprüfte Schreibzugriffe auf einzelne Schlüssel. Verbindung über IP mit TLS, optionalem mTLS und ACL-Zugangsdaten für die aktuelle Sitzung. Anonyme Klartextverbindungen sind in vertrauenswürdigen Netzen möglich. |
 | [SNMP](docs/snmp-workflows.md) | Lesezugriffe über numerische OIDs mit v2c, ein schreibgeschützter Agent und eingeschränkte Unterstützung für Traps und Informs |
 | [DL/T 645-2007](docs/capabilities.md) | Nur Lesezugriffe über die serielle Schnittstelle oder transparentes TCP sowie lokale Zählersimulation |
 | [IEC 104](docs/capabilities.md#iec-104) | Telemetrie und ausdrücklich zu aktivierende Direktbefehle in einer vertrauenswürdigen Laborumgebung. Der Abschluss der Befehlsausführung auf der lokalen Station ist noch ungeprüft. |

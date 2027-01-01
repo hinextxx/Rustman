@@ -135,6 +135,7 @@ pub(super) async fn redis_load(
         "Wrong Redis fixture"
     );
     let config = RedisConfig {
+        security: None,
         endpoint: fixture.redis_endpoint.clone(),
         timeout_ms: 3000,
     };

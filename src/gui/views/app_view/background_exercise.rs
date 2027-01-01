@@ -38,7 +38,17 @@ pub(super) fn install(window: &Window, cx: &mut Context<RustmanAppView>) {
         return;
     };
     let handle = window.window_handle();
-    let final_step = if cycle == 4 { 3 } else { 21 };
+    let redis_marker = workspace.join(".background-redis");
+    let redis_check = cycle == 4
+        && fs::symlink_metadata(&redis_marker).is_ok_and(|m| m.is_file())
+        && fs::read_to_string(redis_marker).as_deref().ok() == Some("Redis dialog only");
+    let final_step = if redis_check {
+        7
+    } else if cycle == 4 {
+        3
+    } else {
+        21
+    };
     let start = Instant::now();
     cx.spawn(async move |view, cx| {
         let mut step = 0;
@@ -55,7 +65,7 @@ pub(super) fn install(window: &Window, cx: &mut Context<RustmanAppView>) {
                     if cx.windows().as_slice() != [handle]
                         || window.window_handle() != handle
                         || window.is_window_active()
-                        || window.has_active_dialog(cx)
+                        || window.has_active_dialog(cx) != (redis_check && (4..=6).contains(&step))
                     {
                         return Err("window");
                     }
@@ -121,7 +131,17 @@ pub(super) fn install(window: &Window, cx: &mut Context<RustmanAppView>) {
                                     return Ok(false);
                                 }
                             }
-                            this.background_step(step, cycle, window, cx)?;
+                            if redis_check && (3..=7).contains(&step) {
+                                this.redis.update(cx, |editor, cx| {
+                                    editor.exercise_security(step, window, cx)
+                                })?;
+                                if step != final_step {
+                                    return Ok(true);
+                                }
+                                this.background_step(21, cycle, window, cx)?;
+                            } else {
+                                this.background_step(step, cycle, window, cx)?;
+                            }
                             Ok(true)
                         })
                         .map_err(|_| "closed")??;

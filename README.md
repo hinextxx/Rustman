@@ -158,7 +158,7 @@ Use a trusted lab for the following workflows. A successful loopback check cover
 | Experimental feature | Current scope |
 | --- | --- |
 | [NATS](docs/design/nats-core-workspace.md) | Core messaging and selected JetStream operations on an external broker with existing resources |
-| [Redis](docs/design/redis-debugging.md) | Typed reads, PubSub and reviewed single-key writes on an external plaintext server at a literal IP |
+| [Redis](docs/design/redis-debugging.md) | Typed reads, PubSub and reviewed single-key writes. Connect by IP with TLS, optional mutual TLS and session-only ACL credentials, or use anonymous plaintext on a trusted network. |
 | [SNMP](docs/snmp-workflows.md) | v2c numeric reads, a read-only agent and bounded Trap/Inform workflows |
 | [DL/T 645-2007](docs/capabilities.md) | Read-only operations over serial or transparent TCP and local meter simulation |
 | [IEC 104](docs/capabilities.md#iec-104) | Telemetry and opt-in direct controls in a trusted lab. Control completion on the local station remains unverified. |

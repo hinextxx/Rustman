@@ -28,6 +28,7 @@ impl Drop for FixtureDriver {
 
 async fn seed(endpoint: &str, pid: u32) -> Result<(MultiplexedConnection, FixtureDriver), Error> {
     let config = RedisConfig {
+        security: None,
         endpoint: endpoint.into(),
         timeout_ms: 2000,
     };
@@ -90,6 +91,7 @@ async fn connect(endpoint: &str, timeout_ms: u32) -> Result<Arc<dyn RedisSession
     Ok(RedisAdapter
         .connect(
             RedisConfig {
+                security: None,
                 endpoint: endpoint.into(),
                 timeout_ms,
             },
@@ -132,6 +134,7 @@ async fn qualify(endpoint: &str, root: PathBuf, pid: u32) -> Result<(), Error> {
         "redis://127.0.0.1:6379/0?protocol=resp3",
     ] {
         assert!(RedisConfig {
+            security: None,
             endpoint: endpoint.into(),
             timeout_ms: 1000
         }
@@ -344,6 +347,7 @@ async fn qualify(endpoint: &str, root: PathBuf, pid: u32) -> Result<(), Error> {
         RedisAdapter
             .connect(
                 RedisConfig {
+                    security: None,
                     endpoint: endpoint.into(),
                     timeout_ms: 1000
                 },
@@ -374,6 +378,7 @@ async fn qualify(endpoint: &str, root: PathBuf, pid: u32) -> Result<(), Error> {
         RedisAdapter
             .connect(
                 RedisConfig {
+                    security: None,
                     endpoint: format!("redis://{address}/0"),
                     timeout_ms: 2000,
                 },

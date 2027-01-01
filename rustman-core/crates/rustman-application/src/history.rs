@@ -169,7 +169,8 @@ impl HistoryRepository {
             serde_json::from_str(value).map_err(|_| StorageError::InvalidDocument)?;
         if document.version != VERSION
             || document.entry.id != id
-            || self.check(&document.entry).is_err()
+            || document.entry.workspace_id != self.workspace
+            || document.entry.validate_for_open().is_err()
         {
             return Err(StorageError::InvalidDocument);
         }

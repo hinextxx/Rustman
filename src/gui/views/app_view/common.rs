@@ -104,7 +104,7 @@ impl RustmanAppView {
         }
         self.clear_local_status_error(cx);
         let mut intents = intents.into_iter().collect::<Vec<_>>();
-        let clear_nats = intents.iter().any(|intent| matches!(intent, GuiIntent::ClearAuthenticationSession));
+        let clear_session = intents.iter().any(|intent| matches!(intent, GuiIntent::ClearAuthenticationSession));
         if intents.iter().any(|intent| matches!(intent,
             GuiIntent::ConfigureOAuth { .. } | GuiIntent::RefreshOAuth { .. }
             | GuiIntent::AcquireOAuth { .. } | GuiIntent::ConfigureApiKey { .. }
@@ -117,8 +117,10 @@ impl RustmanAppView {
             self.recover_command_admission(intents, error.message(), cx);
             return false;
         }
-        if clear_nats {
-            if let Err(error) = self.nats.update(cx, |view, cx| view.clear_session_credentials(cx)) {
+        if clear_session {
+            let nats = self.nats.update(cx, |view, cx| view.clear_session_credentials(cx));
+            let redis = self.redis.update(cx, |view, cx| view.clear_session_credentials(cx));
+            if let Err(error) = nats.and(redis) {
                 self.set_local_error_message(error, cx);
                 return false;
             }

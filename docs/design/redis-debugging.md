@@ -1,8 +1,39 @@
 # Redis Debugging Boundary
 
-## Read operations
+## Connection and credentials
 
-Redis requires a trusted literal IP address and a plaintext connection. DNS, TLS, authentication and cluster redirects are unsupported.
+Use a trusted external Redis server. Enter a literal IP, an explicit port and
+a database from 0 to 15, for example `rediss://127.0.0.1:6380/0`. DNS and
+cluster redirects are unsupported. The client does not follow redirects.
+
+1. Create a TLS profile for the exact origin, such as `rediss://127.0.0.1:6380`.
+   Choose the CA PEM file that verifies the server. The server certificate
+   must cover the IP. For mutual TLS, also select a client certificate and
+   its matching unencrypted PKCS#8 PEM key.
+2. Open **Realtime → Redis** and select the profile in the security dialog.
+   Leave authentication off for an anonymous TLS connection. For Redis ACL,
+   enter the username and password for this session. Use the username
+   `default` for a password-protected default user.
+3. Start the desired operation explicitly. A resolved endpoint must match
+   both the profile and the credential origin. The same origin covers all
+   databases on the server. Changing a port or switching to plaintext
+   requires a separate choice. Inline credentials are rejected.
+
+Authenticated connections use RESP3 with an explicit ACL user. They never
+retry with a different user or fall back to plaintext. Only use
+`redis://127.0.0.1:6379/0` for anonymous access on a trusted network.
+Replacing or forgetting a session credential closes its active connections
+and invalidates pending reviews. This local action does not change the
+server's ACL or undo a command that may already have reached Redis.
+
+If a saved endpoint contains unsupported inline credentials, Rustman hides
+the endpoint and disables the request. Enter a clean endpoint, configure
+security separately and explicitly save the repaired request. Other saved
+requests remain available. Repair affected drafts and history before making
+a backup. A portable export cannot authorize a new connection. Select a
+local TLS profile and enter any required credentials after import.
+
+## Read operations
 
 Open Realtime / Redis, enter an explicit trusted IP endpoint including port and
 database, then Connect. Choose a typed operation, enter a Text or Hex key and
@@ -34,8 +65,8 @@ PubSub is not scoped to the selected Redis database. The UI must state this
 explicitly rather than imply that `/0` isolates subscriptions from `/1`. PUBLISH's
 receiver count does not prove processing or durable delivery. No sharded PubSub,
 cluster topology, automatic resubscribe, durable queue, hidden publish or raw
-command execution is included. Existing literal-IP plaintext restrictions remain;
-no new credentials or TLS claims follow from this loopback evidence.
+command execution is included. Reads and subscriptions create independent
+connections with the same TLS and credential checks.
 
 ## Reviewed writes
 

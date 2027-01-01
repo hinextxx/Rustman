@@ -1,8 +1,11 @@
-//! Read-only commands and independent PubSub; no raw commands or live persistence.
+//! Typed Redis commands and independent PubSub sessions.
 pub mod publication;
 pub mod pubsub;
+mod security;
 pub mod write;
-use std::{net::SocketAddr, sync::Arc};
+pub(crate) use security::tls_origin;
+pub use security::{validate_endpoint, RedisAuthentication, RedisConfig, RedisSecurity};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use tokio::sync::watch;
@@ -13,46 +16,6 @@ pub const MAX_REDIS_KEY: usize = 1024;
 pub const MAX_REDIS_REPLY_BYTES: usize = 64 * 1024;
 pub const MAX_REDIS_VALUES: usize = 256;
 pub const MAX_REDIS_DEPTH: usize = 8;
-
-#[derive(Clone, Debug)]
-pub struct RedisConfig {
-    pub endpoint: String,
-    pub timeout_ms: u32,
-}
-
-impl RedisConfig {
-    pub fn address(&self) -> Result<SocketAddr, RedisError> {
-        if self.endpoint.len() > 2048
-            || self
-                .endpoint
-                .chars()
-                .any(|c| c.is_whitespace() || c.is_control())
-            || !(100..=30_000).contains(&self.timeout_ms)
-        {
-            return Err(RedisError::Invalid("Invalid Redis endpoint or timeout"));
-        }
-        let url = url::Url::parse(&self.endpoint)
-            .map_err(|_| RedisError::Invalid("Invalid Redis endpoint"))?;
-        let host = url.host_str().unwrap_or("").trim_matches(['[', ']']);
-        let ip = host
-            .parse()
-            .map_err(|_| RedisError::Invalid("Use a literal IP address"))?;
-        let database = url.path().strip_prefix('/').unwrap_or("");
-        if url.scheme() != "redis"
-            || url.port().is_none_or(|port| port == 0)
-            || !url.username().is_empty()
-            || url.password().is_some()
-            || database.is_empty()
-            || !database.bytes().all(|c| c.is_ascii_digit())
-            || !database.parse::<u8>().is_ok_and(|db| db <= 15)
-            || url.query().is_some()
-            || url.fragment().is_some()
-        {
-            return Err(RedisError::Invalid("Experimental Redis requires redis://IP:port/db (0-15); credentials, DNS and TLS are not enabled"));
-        }
-        Ok(SocketAddr::new(ip, url.port().expect("validated port")))
-    }
-}
 
 #[derive(Clone, Debug)]
 pub enum RedisRead {
@@ -138,6 +101,12 @@ pub enum RedisError {
     Timeout,
     #[error("Redis transport or handshake failed")]
     Transport,
+    #[error("Redis TLS handshake or certificate verification failed")]
+    Tls,
+    #[error("Redis authentication failed or credentials are required")]
+    Authentication,
+    #[error("Redis ACL denied this operation")]
+    Authorization,
     #[error("Redis response exceeds retained size, count or nesting limits")]
     ReplyTooLarge,
     #[error("Redis PubSub message queue overflowed; subscription closed without replay")]

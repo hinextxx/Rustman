@@ -18,6 +18,8 @@ pub use nats::{NatsDefinition, NatsJetStreamDefinition, NatsSubscriptionDefiniti
 mod nats_security;
 pub use nats_security::{NatsAuthenticationKind, NatsCredentialRef, NatsSecuritySelection};
 mod redis;
+mod redis_security;
+pub use redis_security::{RedisCredentialRef, RedisSecuritySelection};
 pub use redis::{RedisDefinition, RedisOperation, RedisPubSubDefinition, RedisPublicationDefinition, RedisSubscriptionMode, MAX_REDIS_PUBLICATION_INPUT};
 pub use redis::{RedisWriteCondition, RedisWriteDefinition, RedisWriteExpiry};
 mod network;
@@ -277,7 +279,15 @@ impl RequestDefinition {
     /// Save accepts unresolved templates and incomplete endpoints; execution validates transport input.
     pub fn validate_for_save(&self) -> Result<(), &'static str> {
         if let ProtocolDefinition::Redis(input) = &self.protocol {
-            input.validate_for_save()?;
+            redis_security::endpoint::validate(&input.endpoint)?;
+        }
+        self.validate_for_open()
+    }
+
+    /// Native read only. An old Redis endpoint can be unavailable until replaced.
+    pub fn validate_for_open(&self) -> Result<(), &'static str> {
+        if let ProtocolDefinition::Redis(input) = &self.protocol {
+            input.validate_for_open()?;
         }
         if let ProtocolDefinition::Nats(input) = &self.protocol {
             input.validate_for_save()?;
@@ -318,6 +328,9 @@ impl RequestDefinition {
             ProtocolDefinition::Nats(nats) => nats.security.as_ref().is_some_and(|security| {
                 security.tls_profile == crate::tls::TlsProfileRef::Unavailable
             }),
+            ProtocolDefinition::Redis(redis) => redis.security.as_ref().is_some_and(|security| {
+                security.tls_profile == crate::tls::TlsProfileRef::Unavailable
+            }),
             ProtocolDefinition::Graphql(graphql) => graphql.auth.missing_required_credential(),
             ProtocolDefinition::Sse(sse) => sse.options.auth.missing_required_credential(),
             ProtocolDefinition::SocketIo(socketio) => {
@@ -331,7 +344,6 @@ impl RequestDefinition {
             | ProtocolDefinition::Websocket(_)
             | ProtocolDefinition::Tcp(_)
             | ProtocolDefinition::Udp(_)
-            | ProtocolDefinition::Redis(_)
             | ProtocolDefinition::Serial(_) | ProtocolDefinition::Grpc(_) | ProtocolDefinition::Coap(_) | ProtocolDefinition::Industrial(_) => false,
         }
     }

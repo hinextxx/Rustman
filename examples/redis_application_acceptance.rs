@@ -40,6 +40,7 @@ impl Drop for FixtureDriver {
 
 async fn seed(endpoint: &str, pid: u32) -> Result<FixtureDriver> {
     let config = RedisConfig {
+        security: None,
         endpoint: endpoint.into(),
         timeout_ms: 2000,
     };
@@ -317,6 +318,7 @@ async fn workflow(
     ensure!(service
         .connect(
             RedisConfig {
+                security: None,
                 endpoint: endpoint.into(),
                 timeout_ms: 2000
             },
@@ -334,6 +336,7 @@ async fn dropped_handshake() -> Result<()> {
     let service = RedisService::new(RedisAdapter);
     let owner = service.clone();
     let config = RedisConfig {
+        security: None,
         endpoint: format!("redis://{}/0", listener.local_addr()?),
         timeout_ms: 30000,
     };
@@ -362,6 +365,7 @@ async fn main() -> Result<()> {
         .starts_with(std::path::PathBuf::from(std::env::var("RUSTMAN_ACCEPTANCE_ROOT")?).canonicalize()?));
     ensure!(
         RedisConfig {
+            security: None,
             endpoint: endpoint.clone(),
             timeout_ms: 2000
         }

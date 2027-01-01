@@ -36,6 +36,10 @@ macro_rules! identity {
 }
 
 identity!(CredentialId);
+impl CredentialId {
+    /// Reserved for a reference whose local authority was removed on export.
+    pub const UNAVAILABLE: Self = Self(Uuid::nil());
+}
 identity!(TlsProfileId);
 identity!(RequestId);
 identity!(CaptureId);
